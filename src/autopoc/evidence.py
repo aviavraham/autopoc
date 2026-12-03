@@ -128,6 +128,11 @@ def sanitize_text(value: str) -> str:
         else:
             sanitized = _sanitize(document)
             return value if sanitized == document else _dump(sanitized).decode()
+    return sanitize_unstructured_text(value)
+
+
+def sanitize_unstructured_text(value: str, *, assignments: bool = True) -> str:
+    """Redact recognizable credentials without dropping structured fields."""
     for key, secret in os.environ.items():
         if SECRET_KEY.search(key) and len(secret) >= 6:
             value = value.replace(secret, REDACTED)
@@ -140,13 +145,15 @@ def sanitize_text(value: str) -> str:
     value = re.sub(r"(?i)\bBearer\s+[^\s\"\'<>]+", "Bearer " + REDACTED, value)
     # Never consume a bare auth scheme as if it were the credential: doing so
     # leaves the payload behind and strips the anchor the residual guard needs.
-    value = re.sub(
-        r"""(?i)((?:password|passwd|secret|token|api[_-]?key|authorization|credential)[A-Za-z0-9_-]*["']?\s*[=:]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?!(?:basic|bearer|digest|negotiate)\b)[^\s,;"'<>]+)""",
-        lambda match: (
-            match[1] + (match[2][0] + REDACTED + match[2][-1] if match[2][0] in "\"'" else REDACTED)
-        ),
-        value,
-    )
+    if assignments:
+        value = re.sub(
+            r"""(?i)((?:password|passwd|secret|token|api[_-]?key|authorization|credential)[A-Za-z0-9_-]*["']?\s*[=:]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?!(?:basic|bearer|digest|negotiate)\b)[^\s,;"'<>]+)""",
+            lambda match: (
+                match[1]
+                + (match[2][0] + REDACTED + match[2][-1] if match[2][0] in "\"'" else REDACTED)
+            ),
+            value,
+        )
     value = re.sub(
         r"\b(?:sha256~[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|sk-[A-Za-z0-9_-]{12,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b",
         REDACTED,

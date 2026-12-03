@@ -102,6 +102,17 @@ force-push the source checkout to publish artifacts. Save returned revision,
 path and commit in state. Publication failures remain explicit and never erase
 previous artifacts or change test outcomes.
 
+The publisher checks staged UTF-8 files and ZIP members for recognizable
+credentials before any Git operation. It rejects the entire publication if
+it detects a secret, cannot inspect a file, or exceeds the inspection limits
+(64 MiB across inputs and expanded ZIP members, 8192 files and entries, two
+ZIP levels, 2 MiB per ZIP directory). Use standard seekable stored or deflated
+ZIPs without extra metadata fields. Keep raw captures private. If blocked, remove or
+redact the credential in the staged copy and retry. If the bytes are already
+sealed, regenerate the sanitized evidence and seal through the normal review
+workflow. Save a safe publication error and preserve the original test result
+if cleanup cannot be completed.
+
 
 **Update the state file after completing each phase.** This is critical for:
 - Tracking retry counters

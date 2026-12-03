@@ -1,8 +1,8 @@
 """Append-only artifact Git persistence, isolated from the source checkout.
 
-Callers must sanitize/validate publication payloads first. Git diagnostics are
-never returned because remote URLs may contain credentials. Content revisions
-hash a sorted JSON manifest of filenames, byte sizes and SHA-256 digests.
+Callers stage sanitized payloads. The publisher checks the exact staged bytes
+before hashing them or contacting Git. Git diagnostics are never returned
+because remote URLs may contain credentials.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from autopoc.artifact_safety import ArtifactInspection, ArtifactInspectionError
 
 BRANCH = "autopoc-artifacts"
 
@@ -84,6 +86,7 @@ def publish_artifacts(
     if not 1 <= max_attempts <= 20 or not files:
         raise ArtifactError("Invalid artifact publication request")
     payloads = {}
+    inspection = ArtifactInspection()
     try:
         for name, source in files.items():
             path = PurePosixPath(name)
@@ -97,7 +100,12 @@ def publish_artifacts(
                 raise ArtifactError("Invalid artifact filename")
             if source.is_symlink() or not source.is_file():
                 raise ArtifactError("Invalid artifact source file")
-            payloads[name] = source.read_bytes()
+            with source.open("rb") as stream:
+                data = stream.read(inspection.remaining_bytes + 1)
+            inspection.check(name, data, recovery=kind == "recovery" and name == "recovery.json")
+            payloads[name] = data
+    except ArtifactInspectionError as error:
+        raise ArtifactError(str(error)) from None
     except OSError:
         raise ArtifactError("Cannot read artifact source") from None
     manifest = {

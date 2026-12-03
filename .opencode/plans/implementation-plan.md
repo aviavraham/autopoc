@@ -285,6 +285,7 @@ recommendations are not execution instructions.
 | Phase 5: Presentation automation handoff | Documentation ✅ Done; implementation pending | Session record, repositories/tools, reproduction and staged integration roadmap documented |
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | Dependency fix verified ✅; integration pending | Four vulnerable transitive pins regenerated; clean audit and 371 Python tests passed; fork-master merge requires user approval |
+| Phase 8: Artifact publication secret check | Implementation and verification ✅ | Upstream PR #66 review fix is ready for integration through the fork |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -417,3 +418,18 @@ recommendations are not execution instructions.
 ### 7.2 Publish the reviewable security fix — ✅ 3 November 2026
 - Pushed only `codex/fix-upstream-security` and opened [fork PR #2](https://github.com/aviavraham/autopoc/pull/2), targeting the fork's `master`. GitHub reports it mergeable with no conflicts; no fork CI checks are currently reported.
 - Attached fork PR #2 and upstream PR #66 to this chat. Neither default branch was pushed or merged; applying the fix to upstream PR #66 remains pending user merge approval.
+
+## Phase 8: Artifact Publication Secret Check — Implementation and verification ✅
+
+### 8.1 Enforce secret inspection before Git publication — ✅
+
+- Addressed upstream PR #66 review feedback on a branch based on its exact head,
+  `231fc31`. Inspect the original staged snapshot before any Git operation and
+  reject the whole publication on a credential finding or uninspectable content.
+- Reuse evidence redaction patterns. Inspect UTF-8 text, JSON, YAML, Python
+  literals and comments, and bounded stored/deflated ZIPs including nested
+  evidence. Preserve clean bytes, hashes and renderer recovery.
+- Verified with fake credentials and a local Git remote. All 387 Python tests
+  passed at 85.89% coverage. Ruff, Pyright and four renderer tests passed.
+- The fix branch targets the fork's `master`, the head of upstream PR #66.
+  Updating that default branch requires approval to merge the fork fix PR.
