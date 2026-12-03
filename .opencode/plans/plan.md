@@ -244,3 +244,11 @@ local only while the production service-account credential is repaired.
 | Verify the security fix in a fresh Python 3.12 environment | ✅ Clean audit, hash installation and pip check; 371 tests passed, 85.55% coverage; Ruff, Pyright and four renderer tests passed |
 | Push the fix branch and open a reviewable fork PR | ✅ [Fork PR #2](https://github.com/aviavraham/autopoc/pull/2), mergeable with no conflicts; no fork CI checks reported |
 | Update upstream PR #66 through the fork's master branch | Pending user approval to merge the fix; upstream CI has not yet rerun |
+
+## Phase 8: Artifact Publication Secret Check — Implementation and verification ✅
+
+| Task | Status |
+|------|--------|
+| Reject recognizable credentials before any Git operation | ✅ Staged reports, logs, structured data, test scripts and bounded ZIPs checked |
+| Verify blocked publication and unchanged clean bytes | ✅ Fake fixtures and local Git tests. Full suite passed 387 tests at 85.89% coverage. Ruff, Pyright and four renderer tests passed |
+| Integrate the fix into upstream PR #66 | Awaiting approval to merge the fix into fork `master`, the head of upstream PR #66 |

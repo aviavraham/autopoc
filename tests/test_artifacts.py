@@ -1,8 +1,10 @@
 """Real Git integration coverage for append-only artifact publication."""
 
 import hashlib
+import io
 import json
 import subprocess
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -95,6 +97,128 @@ def test_competing_writers_preserve_every_payload(repository, tmp_path):
         assert (
             git(remote, "show", f"autopoc-artifacts:{entry['path']}/report.md") == f"writer {index}"
         )
+
+
+def zip_bytes(*, compression: int = zipfile.ZIP_DEFLATED, **members: bytes) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("report.md", b'# Run report\nAPI_KEY="fixture-only-report-value"\n'),
+        ("runner.log", b"INFO connected using fixture-only-environment-value\n"),
+        ("metrics.log", b"tokens: 914821\n"),
+        ("poc_test.py", b'api_token = "fixture-only-hardcoded-value"\n'),
+        ("results.json", b'{"stdout":"Authorization: Bearer fixture-only-value"}'),
+        (
+            "manifest.yaml",
+            b'kind: Secret\nstringData:\n  custom: "fixture-only-manifest-value"\n',
+        ),
+        ("manifest.yaml", b"# API_KEY=fixture-only-comment-value\nkind: ConfigMap\n"),
+        ("manifest.yaml", b"kind: Secret\nkind: ConfigMap\nstringData:\n  code: fixture-only\n"),
+        (
+            "capture.zip",
+            zip_bytes(**{"logs/runner.log": b"Authorization: Bearer fixture-only-value\n"}),
+        ),
+        (
+            "render-inputs.zip",
+            zip_bytes(**{"evidence.zip": zip_bytes(**{"report.md": b"password=fixture-only\n"})}),
+        ),
+    ],
+    ids=[
+        "report",
+        "log",
+        "numeric-environment-secret",
+        "python-literal",
+        "json-output",
+        "secret-manifest",
+        "yaml-comment",
+        "yaml-duplicate",
+        "zip-log",
+        "nested-zip-report",
+    ],
+)
+def test_secret_blocks_entire_publication(repository, tmp_path, monkeypatch, name, content):
+    from autopoc import artifacts
+    from autopoc.artifacts import ArtifactError, publish_artifacts
+
+    source, remote = repository
+    monkeypatch.setenv("AUTOPOC_TEST_TOKEN", "fixture-only-environment-value")
+    monkeypatch.setenv("AUTOPOC_NUMERIC_TEST_TOKEN", "914821")
+    clean = tmp_path / "clean.md"
+    clean.write_text("Five checks passed.\n")
+    publish_artifacts(source, "run", "report", {"report.md": clean})
+    before = git(remote, "rev-parse", "autopoc-artifacts")
+
+    payload = tmp_path / "private-source"
+    payload.write_bytes(content)
+    monkeypatch.setattr(artifacts, "_git", lambda *args, **kwargs: pytest.fail("Git was called"))
+    with pytest.raises(ArtifactError) as error:
+        publish_artifacts(source, "run", "report", {"safe.md": clean, name: payload})
+    assert "fixture-only" not in str(error.value)
+    assert str(tmp_path) not in str(error.value)
+    assert payload.read_bytes() == content
+    assert git(remote, "rev-parse", "autopoc-artifacts") == before
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("capture.zip", b"truncated ZIP"),
+        ("capture.zip", zip_bytes(**{"runner.log": b"Ready\n"}) + b"unrecognized trailing data"),
+        ("capture.zip", zip_bytes(compression=zipfile.ZIP_BZIP2, **{"runner.log": b"Ready\n"})),
+        ("capture.log", b"\x00\xff"),
+        ("capture.yaml", b"payload: !!binary Ynl0ZXM=\n"),
+    ],
+)
+def test_uninspectable_payload_blocks_publication(repository, tmp_path, name, content):
+    from autopoc.artifacts import ArtifactError, publish_artifacts
+
+    source, remote = repository
+    payload = tmp_path / "input"
+    payload.write_bytes(content)
+    with pytest.raises(ArtifactError):
+        publish_artifacts(source, "run", "report", {name: payload})
+    assert git(remote, "branch", "--list", "autopoc-artifacts") == ""
+
+
+def test_clean_zip_and_redacted_report_are_published_byte_for_byte(repository, tmp_path):
+    from autopoc.artifacts import publish_artifacts
+
+    source, remote = repository
+    report = tmp_path / "report.md"
+    report.write_bytes(b"# Run report\nAPI_KEY=[REDACTED]\n")
+    bundle = tmp_path / "capture.zip"
+    bundle.write_bytes(
+        zip_bytes(
+            compression=zipfile.ZIP_STORED,
+            **{"evidence.zip": zip_bytes(**{"logs/runner.log": b"Readiness passed\n"})},
+        )
+    )
+    script = tmp_path / "poc_test.py"
+    script.write_text(
+        'import os\ntoken = os.environ.get("MYAPP_TOKEN")\n'
+        'headers = {"Authorization": f"Bearer {token}"}\n'
+    )
+    metrics = tmp_path / "metrics.log"
+    metrics.write_text("tokens: n/a\ntokens: 144\n")
+    manifest = tmp_path / "deployment.yaml"
+    manifest.write_text(
+        "kind: Pod\nspec:\n  automountServiceAccountToken: false\n"
+        "  volumes:\n  - name: credentials\n    secret:\n      secretName: app-token\n"
+    )
+    files = {path.name: path for path in (report, bundle, script, metrics, manifest)}
+    entry = publish_artifacts(source, "run", "report", files)
+    for name, path in files.items():
+        published = subprocess.check_output(
+            ["git", "-C", str(remote), "show", f"autopoc-artifacts:{entry['path']}/{name}"]
+        )
+        assert published == path.read_bytes()
 
 
 def test_remote_errors_never_expose_credentials(repository, tmp_path):
