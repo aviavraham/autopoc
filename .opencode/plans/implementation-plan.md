@@ -282,6 +282,7 @@ Add `__main__.py` or CLI entry points to:
 | Task | Status |
 |------|--------|
 | Review the Kokoro changes and inherited presentation artifacts | ✅ Done |
+| Post both findings and suggested fixes on PR #68 | ✅ Done |
 | Align schema 3 graph validation with the rendered layout | Pending |
 | Remove inherited generated artifacts from the proposed merge | Pending |
 
@@ -290,3 +291,7 @@ Add `__main__.py` or CLI entry points to:
 - Verified seven passing CI jobs and 342 passing local evidence and executive-renderer Python tests. Fractional-frame scene combinations passed with the renderer's pinned FFmpeg binaries.
 - Reproduced a schema 3 summary slide that passes validation with a graph and renders without the diagram. Both Python and JavaScript should require topology layout whenever a graph is present.
 - Confirmed that the PR still adds 120 files under `presentations/` and a tracked `.coverage` file, carrying forward the artifact-storage concern from PR #67. [PR #68](https://github.com/aicatalyst-team/autopoc/pull/68)
+
+### Post both findings and suggested fixes on PR #68 ✅
+
+- Posted the graph validation and artifact cleanup findings with concrete fixes and links to the relevant code. [PR #68 comment](https://github.com/aicatalyst-team/autopoc/pull/68#issuecomment-7459812137)
