@@ -153,3 +153,10 @@ Implement comprehensive cleanup functionality to address resource accumulation a
 | URL-encode branch names in GitHub protection API paths | ✅ Done |
 | Require status checks and invalidate stale approvals | ✅ Done |
 | Add regression coverage for the hardened policy | ✅ Done |
+
+## PR #67 Merge Blocker Review
+
+| Task | Status |
+|------|--------|
+| Diagnose the merge blocker and post a suggested fix | ✅ Done |
+| Move the run artifacts and request another review | Pending |
