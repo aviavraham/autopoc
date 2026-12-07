@@ -143,6 +143,17 @@ poc_execute:
       error_message: null
       duration_seconds: 0
 
+# Live feature demo (after Phase 9; independent of test verdict)
+feature_demo:
+  status: "pending"           # in_progress | failed | captured | published
+  run_id: ""                  # Owner of the recording
+  execution_id: ""            # Passing test invocation before the demo
+  kind: ""                    # cli | ui
+  title: ""
+  path: ""                    # Private local WebM; never a report URL
+  sha256: ""
+  url: ""                     # Only after verified publication
+
 # Phase 10: PoC Report
 poc_report:
   status: "pending"

@@ -1151,3 +1151,13 @@ Fresh checks passed before publication: 640 Python tests, 87.23% coverage;
 122 Node tests with 15 explicit host integration skips; CI-pinned Ruff
 lint/format; Pyright with zero errors or warnings. Commit and push this
 tracking update on the same branch. No merge or production activation.
+
+## Phase 11: Live feature demo video ✅
+
+| Task | Status |
+|---|---|
+| Run and record an agent-authored CLI or UI use case on a passing deployment | ✅ Implemented |
+| Link the verified video in the PoC report before teardown | ✅ Implemented |
+| Add the optional clip to the executive video | ✅ Implemented |
+| Add the OpenShell CLI scenario | ✅ Implemented |
+| Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

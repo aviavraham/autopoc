@@ -1,0 +1,289 @@
+"""Run-scoped live feature recording, publication, and report links."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+from autopoc.artifacts import _identifier
+from autopoc.capture import _write
+from autopoc.evidence import sanitize_text
+
+CLIP_NAME = "feature-demo.webm"
+MAX_CLIP_BYTES = 8 * 1024 * 1024
+START = "<!-- autopoc-feature-demo:start -->"
+END = "<!-- autopoc-feature-demo:end -->"
+DRIVE_URL = re.compile(r"https://drive\.google\.com/file/d/[A-Za-z0-9_-]+/view")
+
+
+def tests_passed(state: dict) -> bool:
+    """Require a deployed workload and the complete, successful recorded test invocation."""
+    apply = state.get("apply") or {}
+    test = state.get("poc_execute") or {}
+    results = test.get("results")
+    return (
+        apply.get("status") == "completed"
+        and isinstance(apply.get("namespace"), str)
+        and bool(re.fullmatch(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?", apply["namespace"]))
+        and bool(test.get("execution_id"))
+        and test.get("capture_status") == "completed"
+        and type(test.get("test_exit_code")) is int
+        and test["test_exit_code"] == 0
+        and isinstance(results, list)
+        and bool(results)
+        and all(isinstance(item, dict) and item.get("status") == "pass" for item in results)
+    )
+
+
+def _current_demo(state: dict) -> dict:
+    demo = state.get("feature_demo") or {}
+    run_id = (state.get("project") or {}).get("run_id")
+    if (
+        tests_passed(state)
+        and run_id
+        and demo.get("run_id") == run_id
+        and demo.get("execution_id") == state["poc_execute"]["execution_id"]
+    ):
+        return demo
+    return {}
+
+
+def link_report(path: Path, state: dict) -> None:
+    """Replace the generated block without changing report prose."""
+    original = path.read_text()
+    body = re.sub(f"\n*{re.escape(START)}.*?{re.escape(END)}\n?", "", original, flags=re.DOTALL)
+    demo = _current_demo(state)
+    status = demo.get("status")
+    url = demo.get("url") or ""
+    if status == "published" and DRIVE_URL.fullmatch(url):
+        title = re.sub(r"[\[\]\\\r\n]", " ", sanitize_text(demo["title"]))
+        block = f"## Live use-case recording\n\n[{title}]({url})"
+    elif status == "captured":
+        block = "## Live use-case recording\n\nThe scenario passed. Video publication is pending."
+    elif status == "failed":
+        block = "## Live use-case recording\n\nThe feature demo failed. See the independent demo status."
+    else:
+        block = None
+    if block:
+        path.write_text(f"{body.rstrip()}\n\n{START}\n{block}\n{END}\n")
+    elif body != original:
+        path.write_text(body.rstrip() + "\n")
+
+
+def _sha(path: Path) -> str:
+    with path.open("rb") as video:
+        return hashlib.file_digest(video, "sha256").hexdigest()
+
+
+def _verify_clip(path: Path, limit: int) -> None:
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_CLIP_BYTES:
+        raise ValueError("Missing or oversized feature clip")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
+        check=True,
+        capture_output=True,
+        timeout=10,
+    )
+    info = json.loads(probe.stdout)
+    streams = info["streams"]
+    if (
+        "webm" not in info["format"]["format_name"]
+        or len(streams) != 1
+        or streams[0]["codec_type"] != "video"
+        or not 0 < float(info["format"]["duration"]) <= limit
+    ):
+        raise ValueError("Invalid feature clip")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+
+
+def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
+    if not tests_passed(state):
+        return {"status": "skipped", "reason": "A complete passing test execution is required"}
+    if previous := _current_demo(state):
+        if previous["status"] == "in_progress":
+            # The CLI holds the state lock across capture, so the previous owner is gone.
+            previous.update(status="failed", reason="Capture was interrupted")
+            _write(state_path, state)
+        return previous
+
+    run_id = state["project"]["run_id"]
+    execution_id = state["poc_execute"]["execution_id"]
+    _identifier(run_id)
+    _identifier(execution_id)
+    title = args.title.strip()
+    if not 1 <= len(title) <= 140 or sanitize_text(title) != title or "\n" in title:
+        raise ValueError("Invalid feature demo title")
+    if not 5 <= args.timeout <= 120:
+        raise ValueError("Feature demo timeout must be between 5 and 120 seconds")
+
+    namespace = state["apply"]["namespace"]
+    cluster = subprocess.run(
+        ["oc", "get", "--raw", "/apis/route.openshift.io/v1", "--request-timeout=10s"],
+        check=False,
+        capture_output=True,
+        timeout=15,
+    )
+    if cluster.returncode != 0:
+        return {"status": "skipped", "reason": "An active OpenShift API is required"}
+    if not isinstance(args.script, Path) or not args.script.is_file() or args.script.is_symlink():
+        raise ValueError("Expected an agent-authored scenario script")
+
+    base = state_path.parent / "feature-demos"
+    base.mkdir(mode=0o700, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix="capture-", dir=base))
+    path = directory / CLIP_NAME
+    demo = {
+        "run_id": run_id,
+        "execution_id": execution_id,
+        "title": title,
+        "kind": args.kind,
+        "status": "in_progress",
+    }
+    state["feature_demo"] = demo
+    _write(state_path, state)
+    try:
+        # Scenario output and browser diagnostics may contain private data.
+        with (directory / "capture.log").open("wb") as logs:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "autopoc.feature_recording",
+                    str(args.script.resolve()),
+                    str(path),
+                    args.kind,
+                ],
+                cwd=args.script.resolve().parent,
+                env={**os.environ, "AUTOPOC_FEATURE_NAMESPACE": namespace},
+                stdout=logs,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            try:
+                if process.wait(timeout=args.timeout) != 0:
+                    raise ValueError("Scenario or recording failed")
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                raise ValueError("Feature demo timed out") from None
+        _verify_clip(path, args.timeout + 5)
+        demo.update(status="captured", path=str(path), sha256=_sha(path))
+    except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+        demo.update(status="failed", reason="Scenario or video validation failed")
+    _write(state_path, state)
+    return demo
+
+
+def prepare_review(state: dict) -> dict:
+    """Produce private image sheets OpenCode can read from the exact saved clip."""
+    demo = _current_demo(state)
+    if demo.get("status") not in ("captured", "published"):
+        return {"status": "skipped", "reason": "No verified recording for this execution"}
+    path = Path(demo["path"])
+    if path.is_symlink() or _sha(path) != demo["sha256"]:
+        raise ValueError("Feature demo bytes differ from the captured recording")
+    sheets = path.parent / "review"
+    sheets.mkdir(mode=0o700, exist_ok=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(path),
+            "-vf",
+            "fps=1,scale=640:-2,tile=2x4",
+            "-start_number",
+            "1",
+            str(sheets / "sheet-%03d.png"),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    images = sorted(str(image) for image in sheets.glob("sheet-*.png"))
+    if not images:
+        raise ValueError("No feature demo review frames were generated")
+    return {"sha256": demo["sha256"], "images": images}
+
+
+def publish(state_path: Path, state: dict, reviewed_sha256: str) -> dict:
+    """Upload only the visually reviewed clip and make retries reuse its Drive ID."""
+    from autopoc.tools.google_drive_tools import create_google_drive_service
+
+    demo = _current_demo(state)
+    if demo.get("status") == "published":
+        return demo
+    if demo.get("status") != "captured":
+        return {"status": "skipped", "reason": "No verified recording for this execution"}
+    path = Path(demo["path"])
+    if path.is_symlink() or _sha(path) != demo["sha256"] or reviewed_sha256 != demo["sha256"]:
+        raise ValueError("Feature demo bytes differ from the reviewed recording")
+    folder = os.environ.get("AUTOPOC_EXECUTIVE_FOLDER_ID") or os.environ.get(
+        "GOOGLE_DOCS_FOLDER_ID"
+    )
+    credentials = os.environ.get("AUTOPOC_SHEET_CREDENTIALS")
+    if not (folder and credentials and Path(credentials).is_file()):
+        return {**demo, "reason": "No private artifact destination is configured"}
+    drive = create_google_drive_service(credentials)
+    if not demo.get("drive_id"):
+        demo.update(drive_id=drive.allocate_file_id(), drive_folder=folder)
+        _write(state_path, state)
+    if demo["drive_folder"] != folder:
+        raise ValueError("Feature demo upload destination changed")
+    receipt = drive.upload_file_once(str(path), demo["drive_id"], folder)
+    url = f"https://drive.google.com/file/d/{receipt['file_id']}/view"
+    if receipt["sha256"] != demo["sha256"] or not DRIVE_URL.fullmatch(url):
+        raise ValueError("Unexpected Drive publication receipt")
+    demo.update(status="published", url=url)
+    _write(state_path, state)
+    return demo
+
+
+def register_feature_demo_commands(subparsers) -> None:
+    def command(args: argparse.Namespace) -> None:
+        from autopoc.capture import _locked
+
+        with _locked(args.state.with_name(args.state.name + ".feature-demo")):
+            state = yaml.safe_load(args.state.read_text())
+            if args.command == "feature-demo-capture":
+                result = capture(args.state, state, args)
+            elif args.command == "feature-demo-publish":
+                result = publish(args.state, state, args.reviewed_sha256)
+            elif args.command == "feature-demo-review":
+                result = prepare_review(state)
+            else:
+                link_report(args.report, state)
+                result = {"report": str(args.report)}
+        print(json.dumps(result))
+
+    runner = subparsers.add_parser("feature-demo-capture")
+    runner.add_argument("--script", type=Path, required=True)
+    runner.add_argument("--kind", choices=("cli", "ui"), required=True)
+    runner.add_argument("--title", required=True)
+    runner.add_argument("--timeout", type=int, default=120)
+    reviewer = subparsers.add_parser("feature-demo-review")
+    uploader = subparsers.add_parser("feature-demo-publish")
+    uploader.add_argument("--reviewed-sha256", required=True)
+    linker = subparsers.add_parser("feature-demo-link")
+    linker.add_argument("--report", type=Path, required=True)
+    for parser in (runner, reviewer, uploader, linker):
+        parser.add_argument("--state", type=Path, required=True)
+        parser.set_defaults(func=command)

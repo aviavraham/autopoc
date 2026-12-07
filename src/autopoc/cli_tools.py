@@ -313,6 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
     from autopoc.evidence import register_evidence_commands
     from autopoc.executive_cluster import register_cluster_commands
     from autopoc.executive_render import register_cli
+    from autopoc.feature_demo import register_feature_demo_commands
 
     parser = argparse.ArgumentParser(
         prog="autopoc-tools",
@@ -324,6 +325,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_evidence_commands(sub)
     register_cli(sub)
     register_cluster_commands(sub)
+    register_feature_demo_commands(sub)
 
     # llm-proxy
     p = sub.add_parser("llm-proxy", help="Resolve LLM env vars via OGX proxy")

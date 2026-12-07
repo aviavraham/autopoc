@@ -12,7 +12,11 @@
       },
       "models": {
         "qwen3.8-27b-abliterated": {
-          "name": "Qwen3.8 27B"
+          "name": "Qwen3.8 27B",
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
         }
       }
     }

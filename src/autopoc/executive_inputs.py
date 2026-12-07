@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 from autopoc.evidence import verify_bundle
+from autopoc.feature_demo import CLIP_NAME, MAX_CLIP_BYTES
 
 MAX_BYTES = 24 * 1024 * 1024
 MEMBERS = {"evidence.zip", "narrative.json", "review.json", "scenes.json", "versions.json"}
@@ -58,6 +59,17 @@ def _validate(data: dict[str, bytes]) -> dict:
     ):
         raise ValueError("Unsupported render-input version")
     expected = MEMBERS | ({"visuals.zip"} if versions["schema"] == 3 else set())
+    clip = data.get(CLIP_NAME)
+    if clip is not None:
+        expected.add(CLIP_NAME)
+        if (
+            not clip.startswith(b"\x1a\x45\xdf\xa3")
+            or len(clip) > MAX_CLIP_BYTES
+            or review.get("feature_demo_sha256") != _hash(clip)
+        ):
+            raise ValueError("A matching feature demo review is required")
+    elif review.get("feature_demo_sha256") is not None:
+        raise ValueError("Feature demo review has no matching clip")
     if set(data) != expected:
         raise ValueError("Invalid render-input members")
     if not re.fullmatch(r"[A-Za-z0-9./:_-]+@sha256:[0-9a-f]{64}", versions.get("image", "")):
@@ -175,6 +187,7 @@ def _validate(data: dict[str, bytes]) -> dict:
             raise ValueError("Invalid scene timing")
     return {
         "visuals": visuals,
+        "feature_demo_sha256": _hash(clip) if clip is not None else None,
         "run_id": index["run_id"],
         "evidence_index": index,
         "narrative": narrative,
@@ -193,6 +206,7 @@ def seal_inputs(
     scenes_path: Path | None = None,
     template_version: int | None = None,
     visuals_path: Path | None = None,
+    feature_demo_path: Path | None = None,
 ) -> Path:
     """Write an immutable input ZIP after validating report, totals and review."""
     paths = {
@@ -208,6 +222,14 @@ def seal_inputs(
             visual_bytes = _read(visuals_path, MAX_ARCHIVE)
         except OSError as exc:
             raise ValueError("Invalid visual input file") from exc
+    if feature_demo_path is not None:
+        if (
+            feature_demo_path.is_symlink()
+            or not feature_demo_path.is_file()
+            or feature_demo_path.stat().st_size > MAX_CLIP_BYTES
+        ):
+            raise ValueError("Invalid feature demo input file")
+        paths[CLIP_NAME] = feature_demo_path
     if scenes_path:
         paths["scenes.json"] = scenes_path
     for path in paths.values():
@@ -283,11 +305,11 @@ def verify_inputs(path: Path) -> dict:
             raise ValueError("Invalid sealed input size")
         with zipfile.ZipFile(path) as archive:
             entries = archive.infolist()
+            names = {i.filename for i in entries}
+            base = MEMBERS | {"index.json"}
             if (
-                len(entries) not in (6, 7)
-                or len({i.filename for i in entries}) != len(entries)
-                or {i.filename for i in entries}
-                not in (MEMBERS | {"index.json"}, MEMBERS | {"index.json", "visuals.zip"})
+                len(names) != len(entries)
+                or not base <= names <= base | {"visuals.zip", CLIP_NAME}
                 or sum(i.file_size for i in entries) > MAX_BYTES
                 or any(
                     i.flag_bits & 1 or i.is_dir() or (i.external_attr >> 16) & 0o170000 == 0o120000

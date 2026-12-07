@@ -201,7 +201,9 @@ def prepare_publication(
                 "namespace": launch_namespace,
                 "credentials_secret": credentials_secret,
             }
-        _persist(repo, checkpoint, inputs=inputs)
+        # Clip-bearing archives contain footage approved for the configured Drive
+        # folder. A source project's artifact branch can be public.
+        _persist(repo, checkpoint, inputs=None if validated.get("feature_demo_sha256") else inputs)
     if launch_namespace:
         launch = {"namespace": launch_namespace, "credentials_secret": credentials_secret}
         if checkpoint.get("launch", launch) != launch:
@@ -754,6 +756,7 @@ def register_cluster_commands(subparsers) -> None:
                 renderer_image=args.renderer_image,
                 scenes_path=args.scenes,
                 visuals_path=args.visuals,
+                feature_demo_path=args.feature_demo,
                 template_version=args.template_version,
             )
             result = {
@@ -817,6 +820,7 @@ def register_cluster_commands(subparsers) -> None:
     seal.add_argument("--renderer-image", required=True)
     seal.add_argument("--scenes", type=Path)
     seal.add_argument("--visuals", type=Path)
+    seal.add_argument("--feature-demo", type=Path)
     seal.add_argument(
         "--template-version",
         type=int,

@@ -57,6 +57,7 @@ Phase 6: Build        -> Build + push images to Quay               [MANDATORY]
 Phase 7: Deploy       -> Generate Kubernetes manifests             [MANDATORY]
 Phase 8: Apply        -> kubectl apply + verify pods               [MANDATORY]
 Phase 9: PoC Execute  -> Write and run test scripts                [MANDATORY]
+After Phase 9: Live Feature Demo -> Record a verified use case after passing OpenShift tests [NON-BLOCKING]
 Phase 10: PoC Report  -> Generate markdown report                  [NON-BLOCKING]
 Phase 11: Blog Post   -> Generate developer blog (if tests pass)   [NON-BLOCKING]
 ```
@@ -772,6 +773,20 @@ Test results recorded in state (pass or fail).
 
 ---
 
+## After Phase 9: Live Feature Demo
+
+Once the original tests pass on OpenShift, and while the tested deployment is
+still available, execute `references/feature-demo.md` in this worker. Use
+the feature scenario and the recorder to exercise either the project's CLI or
+its UI. Wait for the bounded recording and its publication result before
+continuing. On resume, check the current execution's demo state before
+recording again. Failed deployments, failed tests, incomplete test capture and
+skipped scenarios are ineligible. Capture and publication have their own
+status and do not change the original test verdict. Leave the deployment
+available until the report containing the demo outcome is published.
+
+---
+
 ## Phase 10: PoC Report
 
 **Purpose**: Generate a comprehensive markdown report summarizing the entire pipeline run.
@@ -827,6 +842,8 @@ Test results recorded in state (pass or fail).
    ```bash
    cd "$WORK_DIR/repos/$PROJECT_NAME"
    cp "poc-report.md" "$STAGING_DIR/poc-report.md"
+   python -m autopoc.cli_tools feature-demo-link \
+     --state "$WORK_DIR/poc-state.yaml" --report "$STAGING_DIR/poc-report.md"
    python -m autopoc.cli_tools artifact-publish \
      --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind report \
      --file "poc-report.md=$STAGING_DIR/poc-report.md"

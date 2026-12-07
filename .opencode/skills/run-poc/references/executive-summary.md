@@ -165,6 +165,19 @@ model review, not a per-run human approval gate.
 
 ## Seal and dispatch
 
+When `feature_demo.status` is `published` for the current test execution,
+include its local clip as the last chapter of the executive video. Record the
+reviewed clip's `feature_demo_sha256` in `review.json` and add
+`--feature-demo "$FEATURE_DEMO_PATH"` to the seal command. Use a renderer
+digest that includes feature demo support. Leave the option and hash out
+when the clip is unavailable or its combined size exceeds the sealed input
+limit. The standalone report link stays available. The renderer preserves
+the slide narration and captions, and keeps a valid slide video if appending
+the clip fails. A clip-bearing archive stays in the configured Drive folder.
+Git retains the checkpoint and hash only. If the worker stops before the
+Drive upload completes, resume with the original local seal when available.
+The report's standalone video can still be viewed independently.
+
 ```bash
 python -m autopoc.cli_tools executive-seal \
   --evidence "$EVIDENCE_ZIP" --narrative "$NARRATIVE_JSON" --review "$REVIEW_JSON" \

@@ -745,3 +745,35 @@ def test_visuals_cli_packages_and_seals_schema3(tmp_path, capsys):
     assert (
         verify_inputs(__import__("pathlib").Path(result["inputs_path"]))["visuals"]["assets"] == []
     )
+
+
+def test_clip_bearing_render_inputs_stay_out_of_git(repository, tmp_path):
+    from pathlib import Path
+
+    source, _ = repository
+    run = tmp_path / "run"
+    run.mkdir()
+    evidence, narrative, review = inputs(run)
+    clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
+    approved = json.loads(review.read_text())
+    approved["feature_demo_sha256"] = hashlib.sha256(clip.read_bytes()).hexdigest()
+    review.write_text(json.dumps(approved))
+    sealed = seal_inputs(
+        evidence,
+        narrative,
+        review,
+        run / "sealed",
+        renderer_image="quay.io/org/image@sha256:" + "b" * 64,
+        feature_demo_path=clip,
+    )
+    drive = Drive()
+    drive.interrupt = True
+    with pytest.raises(TimeoutError):
+        prepare_publication(source, sealed, "private-folder", drive)
+    checkpoint = load_checkpoint(source, "run-1")
+    assert checkpoint["input_sha256"] == hashlib.sha256(sealed.read_bytes()).hexdigest()
+    assert "git_inputs" not in checkpoint
+    assert (
+        recover_inputs(source, "run-1", tmp_path / "recovered", drive).read_bytes()
+        == sealed.read_bytes()
+    )

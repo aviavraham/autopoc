@@ -286,6 +286,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
+| Phase 11: Live feature demo video | ✅ Implemented | OpenShift post-test recording, report link, optional executive chapter and OpenShell example. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2081,3 +2082,13 @@ CI-pinned Ruff 0.15.11 lint/format passed and Pyright reported zero errors or
 warnings. Restored the generated coverage database before committing. Publish
 this tracking update on the same feature branch; no default-branch push,
 merge, Drive publication or shared production activation is authorized here.
+
+## Phase 11: Live feature demo video ✅
+
+| Task | Status |
+|---|---|
+| Record a live CLI or UI feature after all OpenShift PoC tests pass | ✅ Implemented |
+| Publish the reviewed clip and link it in the report before teardown | ✅ Implemented |
+| Append a reviewed clip to the executive slide video | ✅ Implemented |
+| Provide the OpenShell sandbox workflow as the first example | ✅ Implemented |
+| Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |

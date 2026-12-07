@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 from autopoc.executive_inputs import MAX_BYTES, TOPICS, verify_inputs
+from autopoc.feature_demo import CLIP_NAME, _verify_clip
 
 TOPIC_TITLES = dict(
     zip(
@@ -154,6 +155,46 @@ def _runtime_metrics(
     }
 
 
+def feature_demo_command(slides: Path, clip: Path, output: Path) -> list[str]:
+    """Join the two videos while preserving the original narration and captions."""
+    normalize = (
+        "fps=30,scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS-STARTPTS"
+    )
+    filters = (
+        f"[0:v]{normalize}[slides];[1:v]{normalize}[demo];[slides][demo]concat=n=2:v=1:a=0[video]"
+    )
+    return [
+        "ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        str(slides),
+        "-i",
+        str(clip),
+        "-filter_complex",
+        filters,
+        "-map",
+        "[video]",
+        "-map",
+        "0:a?",
+        "-map",
+        "0:s?",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "copy",
+        "-c:s",
+        "copy",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+
+
 def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None = None) -> dict:
     """Verify inputs, render within a deadline, and preserve independently usable outputs.
 
@@ -190,6 +231,8 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
             for name in ("narrative.json", "scenes.json", "versions.json"):
                 (data / name).write_bytes(archive.read(name))
             evidence_hash = _sha(archive.read("evidence.zip"))
+            if validated["feature_demo_sha256"]:
+                (data / CLIP_NAME).write_bytes(archive.read(CLIP_NAME))
             if validated["versions"]["schema"] == 3:
                 from autopoc.executive_story import derive_checks
 
@@ -256,6 +299,26 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                 )
         except (OSError, subprocess.SubprocessError):
             pass  # Independently completed deck/PDF remain useful after speech/video failure.
+        clip_result = None
+        if validated["feature_demo_sha256"]:
+            clip_result = {"status": "failed", "sha256": validated["feature_demo_sha256"]}
+            slides_video = engine_output / "executive-summary.mp4"
+            if slides_video.is_file():
+                try:
+                    _verify_clip(data / CLIP_NAME, 125)
+                    joined = private / "with-feature-demo.mp4"
+                    stage(
+                        feature_demo_command(slides_video, data / CLIP_NAME, joined),
+                        "feature-demo.log",
+                    )
+                    stage(
+                        ["ffmpeg", "-v", "error", "-xerror", "-i", str(joined), "-f", "null", "-"],
+                        "feature-demo-validation.log",
+                    )
+                    joined.replace(slides_video)
+                    clip_result["status"] = "appended"
+                except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+                    pass  # A valid slide video remains independently useful.
         engine_manifest = engine_output / "presentation-manifest.json"
         state = json.loads(engine_manifest.read_text()) if engine_manifest.is_file() else {}
         recovery = {
@@ -283,6 +346,9 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
             "status": "partial",
             "artifacts": {},
         }
+
+        if clip_result:
+            manifest["feature_demo"] = clip_result
 
         def artifact(key: str, name: str, content: bytes) -> None:
             if narrated and len(content) > {"source": 512 * 1024**2, "video": 1024**3}.get(
@@ -422,6 +488,12 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
             f"Run: {validated['run_id']}",
             "Report: archived report.md in render-inputs.zip → evidence.zip.",
         ]
+        if clip_result:
+            summary.append(
+                "The final video chapter shows the recorded use case on OpenShift."
+                if clip_result["status"] == "appended"
+                else "The use-case clip could not be added to the executive video."
+            )
         if narrated:
             claims = {claim["id"]: claim for claim in narrative["claims"]}
             for slide in narrative["slides"]:

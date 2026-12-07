@@ -9,6 +9,8 @@
 #
 # Required env vars at runtime — see deploy/overlays/example/secret.yaml.example
 
+# Same digest-pinned binaries and notices as the executive renderer.
+FROM docker.io/mwader/static-ffmpeg@sha256:d9b22f65c2049d73bf8ae556bb4c5c7d45e9fb85939d87951ed98f22b0f19105 AS ffmpeg
 FROM registry.access.redhat.com/ubi9/python-312:latest
 
 LABEL io.k8s.description="AutoPoC — OpenCode-driven PoC pipeline for OpenShift AI" \
@@ -18,7 +20,10 @@ LABEL io.k8s.description="AutoPoC — OpenCode-driven PoC pipeline for OpenShift
 USER 0
 
 # Apply security patches and remove unnecessary packages
-RUN dnf update -y --security && \
+RUN dnf update -y --security && dnf install -y \
+    nss nspr atk at-spi2-atk cups-libs libdrm libXcomposite libXdamage libXrandr \
+    libXi libXtst libXScrnSaver mesa-libgbm pango alsa-lib gtk3 dbus-libs \
+    liberation-mono-fonts fontconfig && \
     dnf remove -y vim-minimal vim-filesystem rsync && \
     dnf clean all && \
     rm -rf /var/cache/dnf
@@ -59,6 +64,12 @@ RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_$
 # Copy dependency lockfile for layer caching
 COPY requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir -r /tmp/requirements.lock && rm /tmp/requirements.lock
+
+# Offline Chromium and video validation for the live use-case step.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/autopoc/browsers
+RUN python -m playwright install chromium ffmpeg && chmod -R a+rX /opt/autopoc/browsers
+COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
+COPY renderer/assets/ffmpeg/ /usr/share/licenses/autopoc-ffmpeg/
 
 # Copy project source (tools, config, prompts, templates)
 COPY src/ /opt/autopoc/src/

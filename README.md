@@ -84,6 +84,17 @@ kubectl get pods -l app=autopoc
 kubectl logs -f pod/autopoc-myproject-xxxxx
 ```
 
+## Live use-case recording
+
+After a passing OpenShift test run, AutoPoC records one documented project
+feature through its CLI or browser UI. The worker reviews the clip and links
+it in the PoC report before teardown. A compatible executive renderer appends
+the clip after the slide video and preserves narration and captions.
+
+Use a vision-capable worker model and the configured private artifact folder
+for unattended review and publication. See the [recorder workflow and OpenShell
+example](.opencode/skills/run-poc/references/feature-demo.md).
+
 ## Available Skills
 
 The AutoPoC OpenCode agent provides three specialized skills:

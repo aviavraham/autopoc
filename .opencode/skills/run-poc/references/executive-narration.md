@@ -355,6 +355,16 @@ their saved bytes and original image pins.
 Compute the four review identities from the exact final files, after actual
 independent approval, and insert them into that review result:
 
+When `feature_demo.status` is `published` for the current test execution,
+include its local clip as the last chapter of the executive video. Record the
+reviewed clip's `feature_demo_sha256` in `review.json` and add
+`--feature-demo "$FEATURE_DEMO_PATH"` to the seal command. Use a renderer
+digest that includes feature demo support. Leave the option and hash out
+when the clip is unavailable or its combined size exceeds the sealed input
+limit. The standalone report link stays available. The renderer preserves
+the slide narration and captions, and keeps a valid slide video if appending
+the clip fails.
+
 ```bash
 sha256sum "$NARRATIVE_JSON" "$EVIDENCE_ZIP" "$SCENES_JSON" "$VISUALS_ZIP"
 python -m autopoc.cli_tools executive-seal \
