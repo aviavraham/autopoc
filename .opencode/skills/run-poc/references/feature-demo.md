@@ -52,7 +52,9 @@ server that accept image inputs. Check that the visible
 workflow and ending show the intended feature and its verified outcome.
 Check the frames for credentials, sensitive data and unintended content.
 Inspect additional frames at any transient or unclear moment before
-publishing. If the clip is unsuitable or review is unavailable, keep it
+publishing. For a narrated CLI presentation, retain the clip-relative times of
+the main visible actions for the voiceover review in `executive-narration.md`.
+If the clip is unsuitable or review is unavailable, keep it
 private and report that publication was withheld. On success, pass the
 SHA-256 from the review command for the exact inspected clip:
 

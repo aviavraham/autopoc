@@ -1160,4 +1160,5 @@ tracking update on the same branch. No merge or production activation.
 | Link the verified video in the PoC report before teardown | ✅ Implemented |
 | Add the optional clip to the executive video | ✅ Implemented |
 | Add the OpenShell CLI scenario | ✅ Implemented |
+| Add timed Heart narration and captions to the CLI chapter and standalone MP4 | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

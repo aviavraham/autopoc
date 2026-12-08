@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 from autopoc.evidence import verify_bundle
-from autopoc.feature_demo import CLIP_NAME, MAX_CLIP_BYTES
+from autopoc.feature_demo import CLIP_NAME, MAX_CLIP_BYTES, validate_demo_cues
 
 MAX_BYTES = 24 * 1024 * 1024
 MEMBERS = {"evidence.zip", "narrative.json", "review.json", "scenes.json", "versions.json"}
@@ -70,6 +70,10 @@ def _validate(data: dict[str, bytes]) -> dict:
             raise ValueError("A matching feature demo review is required")
     elif review.get("feature_demo_sha256") is not None:
         raise ValueError("Feature demo review has no matching clip")
+    if "feature_demo_narration" in review:
+        if clip is None or versions["template"] not in (3, 4):
+            raise ValueError("Demo narration requires a reviewed clip and a narrated presentation")
+        validate_demo_cues(review["feature_demo_narration"])
     if set(data) != expected:
         raise ValueError("Invalid render-input members")
     if not re.fullmatch(r"[A-Za-z0-9./:_-]+@sha256:[0-9a-f]{64}", versions.get("image", "")):
@@ -187,6 +191,7 @@ def _validate(data: dict[str, bytes]) -> dict:
             raise ValueError("Invalid scene timing")
     return {
         "visuals": visuals,
+        "feature_demo_narration": review.get("feature_demo_narration"),
         "feature_demo_sha256": _hash(clip) if clip is not None else None,
         "run_id": index["run_id"],
         "evidence_index": index,

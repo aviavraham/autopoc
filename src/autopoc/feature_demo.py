@@ -45,6 +45,32 @@ def tests_passed(state: dict) -> bool:
     )
 
 
+def validate_demo_cues(cues: list[dict]) -> None:
+    from autopoc.executive_story import MARKUP
+
+    if not isinstance(cues, list) or not 1 <= len(cues) <= 8:
+        raise ValueError("Expected one to eight short demo narration cues")
+    previous = -1
+    for cue in cues:
+        if not isinstance(cue, dict) or set(cue) != {"at", "text"}:
+            raise ValueError("Invalid demo narration cue")
+        start, text = cue["at"], cue["text"]
+        if (
+            type(start) not in (float, int)
+            or not 0 <= start < 125
+            or start <= previous
+            or not isinstance(text, str)
+            or not 1 <= len(text.split()) <= 30
+            or len(text) > 240
+            or not text.isprintable()
+            or any(character in text for character in "<>")
+            or MARKUP.search(text)
+            or sanitize_text(text) != text
+        ):
+            raise ValueError("Invalid demo narration timestamp or text")
+        previous = start
+
+
 def _current_demo(state: dict) -> dict:
     demo = state.get("feature_demo") or {}
     run_id = (state.get("project") or {}).get("run_id")
@@ -85,7 +111,7 @@ def _sha(path: Path) -> str:
         return hashlib.file_digest(video, "sha256").hexdigest()
 
 
-def _verify_clip(path: Path, limit: int) -> None:
+def _verify_clip(path: Path, limit: int) -> float:
     if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_CLIP_BYTES:
         raise ValueError("Missing or oversized feature clip")
     probe = subprocess.run(
@@ -109,6 +135,7 @@ def _verify_clip(path: Path, limit: int) -> None:
         capture_output=True,
         timeout=30,
     )
+    return float(info["format"]["duration"])
 
 
 def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:

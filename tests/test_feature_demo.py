@@ -114,7 +114,8 @@ def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch)
         terminal.cli(["cat", "result.txt"], expected="wrong result")
 
 
-def test_appended_video_retains_narration_and_captions(tmp_path):
+@pytest.mark.parametrize("with_voiceover", [False, True])
+def test_appended_video_retains_narration_and_captions(tmp_path, with_voiceover):
     import shutil
     import subprocess
 
@@ -156,7 +157,28 @@ def test_appended_video_retains_narration_and_captions(tmp_path):
         timeout=30,
     )
     clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
-    subprocess.run(feature_demo_command(slides, clip, output), check=True, timeout=60)
+    tracks = None
+    if with_voiceover:
+        from autopoc.demo_voiceover import captions
+        from autopoc.executive_speech import _write_wav, SAMPLE_RATE
+
+        slide_pcm, demo_pcm, merged = (
+            tmp_path / name for name in ("slides.wav", "demo.wav", "both.vtt")
+        )
+        _write_wav(slide_pcm, bytes(2 * SAMPLE_RATE))
+        # Audible alternating samples after the slide-to-demo boundary.
+        _write_wav(demo_pcm, (b"\x00\x20" * 12 + b"\x00\xe0" * 12) * (SAMPLE_RATE // 24))
+        merged.write_text(
+            captions(
+                [(0.1, 0.8, "Run the command.")],
+                offset=1,
+                prefix=captions([(0, 0.9, "Original caption")]),
+            )
+        )
+        tracks = (slide_pcm, demo_pcm, merged)
+    subprocess.run(
+        feature_demo_command(slides, clip, output, voice_tracks=tracks), check=True, timeout=60
+    )
     info = json.loads(
         subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(output)],
@@ -172,6 +194,27 @@ def test_appended_video_retains_narration_and_captions(tmp_path):
         timeout=10,
     )
     assert "Original caption" in captions
+    if with_voiceover:
+        assert "00:00:01,100 --> 00:00:01,800" in captions and "Run the command." in captions
+        samples = subprocess.check_output(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(output),
+                "-ss",
+                "1.1",
+                "-t",
+                "0.25",
+                "-map",
+                "0:a:0",
+                "-f",
+                "s16le",
+                "-",
+            ]
+        )
+        assert len(samples) == SAMPLE_RATE // 4 * 2 and any(samples)
 
 
 def test_verified_publication_reuses_reserved_artifact(tmp_path, monkeypatch):
@@ -236,3 +279,39 @@ def test_interrupted_capture_is_reconciled_without_replaying(tmp_path):
     assert result["status"] == "failed"
     assert json.loads(state_path.read_text())["feature_demo"] == result
     assert capture(state_path, state, argparse.Namespace()) == result
+
+
+def test_demo_speech_follows_reviewed_times_and_rejects_overlap():
+    from autopoc.demo_voiceover import soundtrack
+    from autopoc.executive_speech import SAMPLE_RATE, SpeechChunk
+
+    class Tone:
+        def synthesize(self, text):
+            return SpeechChunk(SAMPLE_RATE, b"\x01\x00" * SAMPLE_RATE)
+
+    cues = [{"at": 0.5, "text": "Create a sandbox."}, {"at": 2, "text": "Verify the file."}]
+    pcm, measured = soundtrack(cues, 4, Tone())
+    assert len(pcm) == 4 * SAMPLE_RATE * 2
+    assert pcm[:SAMPLE_RATE] == bytes(SAMPLE_RATE)
+    assert pcm[SAMPLE_RATE : SAMPLE_RATE + 2] == b"\x01\x00"
+    assert measured == [(0.5, 1.5, "Create a sandbox."), (2, 3, "Verify the file.")]
+    with pytest.raises(ValueError, match="fit"):
+        soundtrack(cues, 2.5, Tone())
+    with pytest.raises(ValueError, match="fit"):
+        soundtrack([cues[0], dict(cues[1], at=1)], 4, Tone())
+
+
+@pytest.mark.parametrize(
+    "cues",
+    [
+        [],
+        [{"at": True, "text": "Run a command."}],
+        [{"at": 1, "text": "<break/>"}],
+        [{"at": 1, "text": "Open a sandbox."}, {"at": 0, "text": "Finish."}],
+    ],
+)
+def test_invalid_reviewed_demo_cues(cues):
+    from autopoc.feature_demo import validate_demo_cues
+
+    with pytest.raises(ValueError):
+        validate_demo_cues(cues)

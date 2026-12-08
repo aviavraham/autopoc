@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -73,6 +74,12 @@ def _reuse(output: Path, identity: str) -> dict:
             raise ValueError("Output integrity conflict")
         for member in output.rglob("*"):
             _safe_path(member)
+        voiceover = manifest.get("feature_demo", {}).get("voiceover")
+        if voiceover and (
+            voiceover["path"] != "feature-demo.mp4"
+            or _sha((output / "feature-demo.mp4").read_bytes()) != voiceover["sha256"]
+        ):
+            raise ValueError("Standalone demo integrity conflict")
         for metadata in manifest["artifacts"].values():
             if metadata["status"] != "generated_unpublished":
                 raise ValueError("Output integrity conflict")
@@ -155,7 +162,9 @@ def _runtime_metrics(
     }
 
 
-def feature_demo_command(slides: Path, clip: Path, output: Path) -> list[str]:
+def feature_demo_command(
+    slides: Path, clip: Path, output: Path, *, voice_tracks: tuple[Path, Path, Path] | None = None
+) -> list[str]:
     """Join the two videos while preserving the original narration and captions."""
     normalize = (
         "fps=30,scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,"
@@ -164,6 +173,26 @@ def feature_demo_command(slides: Path, clip: Path, output: Path) -> list[str]:
     filters = (
         f"[0:v]{normalize}[slides];[1:v]{normalize}[demo];[slides][demo]concat=n=2:v=1:a=0[video]"
     )
+    inputs = []
+    audio = ["-map", "0:a?", "-map", "0:s?", "-c:a", "copy", "-c:s", "copy"]
+    if voice_tracks:
+        slide_pcm, demo_pcm, captions = voice_tracks
+        inputs = ["-i", str(slide_pcm), "-i", str(demo_pcm), "-i", str(captions)]
+        filters += ";[2:a][3:a]concat=n=2:v=0:a=1[voice]"
+        audio = [
+            "-map",
+            "[voice]",
+            "-map",
+            "4:s:0",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-c:s",
+            "mov_text",
+            "-metadata:s:s:0",
+            "language=eng",
+        ]
     return [
         "ffmpeg",
         "-nostdin",
@@ -173,22 +202,16 @@ def feature_demo_command(slides: Path, clip: Path, output: Path) -> list[str]:
         str(slides),
         "-i",
         str(clip),
+        *inputs,
         "-filter_complex",
         filters,
         "-map",
         "[video]",
-        "-map",
-        "0:a?",
-        "-map",
-        "0:s?",
+        *audio,
         "-c:v",
         "libx264",
         "-pix_fmt",
         "yuv420p",
-        "-c:a",
-        "copy",
-        "-c:s",
-        "copy",
         "-movflags",
         "+faststart",
         str(output),
@@ -233,6 +256,7 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
             evidence_hash = _sha(archive.read("evidence.zip"))
             if validated["feature_demo_sha256"]:
                 (data / CLIP_NAME).write_bytes(archive.read(CLIP_NAME))
+                (data / "review.json").write_bytes(archive.read("review.json"))
             if validated["versions"]["schema"] == 3:
                 from autopoc.executive_story import derive_checks
 
@@ -305,16 +329,68 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
             slides_video = engine_output / "executive-summary.mp4"
             if slides_video.is_file():
                 try:
-                    _verify_clip(data / CLIP_NAME, 125)
+                    voice_tracks = None
+                    demo_speech = private / "demo-speech"
+                    if validated.get("feature_demo_narration"):
+                        from autopoc.demo_voiceover import captions
+
+                        stage(
+                            [
+                                os.environ.get(
+                                    "AUTOPOC_SPEECH_PYTHON", "/opt/autopoc/speech-venv/bin/python"
+                                ),
+                                "-m",
+                                "autopoc.demo_voiceover",
+                                "--clip",
+                                str(data / CLIP_NAME),
+                                "--review",
+                                str(data / "review.json"),
+                                "--assets",
+                                str(speech_assets),
+                                "--output",
+                                str(demo_speech),
+                            ],
+                            "feature-demo-speech.log",
+                        )
+                        timing = json.loads((demo_speech / "timing.json").read_text())
+                        slide_end = json.loads((speech / "timeline.json").read_text())[
+                            "duration_seconds"
+                        ]
+                        combined = private / "combined.vtt"
+                        combined.write_text(
+                            captions(
+                                timing,
+                                offset=slide_end,
+                                prefix=(speech / "captions.vtt").read_text(),
+                            )
+                        )
+                        voice_tracks = (
+                            engine_output / "padded-narration.wav",
+                            demo_speech / "narration.wav",
+                            combined,
+                        )
+                    else:
+                        _verify_clip(data / CLIP_NAME, 125)
                     joined = private / "with-feature-demo.mp4"
                     stage(
-                        feature_demo_command(slides_video, data / CLIP_NAME, joined),
+                        feature_demo_command(
+                            slides_video, data / CLIP_NAME, joined, voice_tracks=voice_tracks
+                        ),
                         "feature-demo.log",
                     )
                     stage(
                         ["ffmpeg", "-v", "error", "-xerror", "-i", str(joined), "-f", "null", "-"],
                         "feature-demo-validation.log",
                     )
+                    if voice_tracks:
+                        standalone = output_dir / "feature-demo.mp4"
+                        shutil.copyfile(demo_speech / standalone.name, standalone)
+                        clip_result["voiceover"] = {
+                            "voice": "af_heart",
+                            "cues": len(validated["feature_demo_narration"]),
+                            "path": standalone.name,
+                            "sha256": _sha(standalone.read_bytes()),
+                        }
                     joined.replace(slides_video)
                     clip_result["status"] = "appended"
                 except (OSError, ValueError, subprocess.SubprocessError, KeyError):
