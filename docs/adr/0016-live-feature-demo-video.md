@@ -12,6 +12,8 @@ Executive videos render reviewed reports and test evidence after the workload ha
 
 After all recorded tests pass on OpenShift, the PoC worker authors and runs one bounded CLI or UI scenario. The worker verifies the feature outcome and the recording, then publishes the reviewed clip to the configured artifact folder. The canonical report includes the durable link before teardown. Capture and publication have their own outcomes and leave the original test verdict intact.
 
+The worker first writes a storyboard of one to four use cases drawn from the evaluation, plan and passing tests. Every chapter names the scenario that passed in the same execution, and capture rejects any other. The recorder shows an opening card, a card per chapter and a closing card with the verified results, and writes a measured timeline. Narration cues use those times instead of estimates from frames.
+
 The optional executive renderer receives the exact reviewed clip in its hashed input archive. It appends the clip after the slides and retains the original narration and captions. Input archives without a clip keep the existing render path. An append failure preserves the slide video and records that the clip was omitted.
 
 ## Alternatives considered

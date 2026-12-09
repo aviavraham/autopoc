@@ -776,9 +776,10 @@ Test results recorded in state (pass or fail).
 ## After Phase 9: Live Feature Demo
 
 Once the original tests pass on OpenShift, and while the tested deployment is
-still available, execute `references/feature-demo.md` in this worker. Use
-the feature scenario and the recorder to exercise either the project's CLI or
-its UI. Wait for the bounded recording and its publication result before
+still available, execute `references/feature-demo.md` in this worker. Write a
+storyboard of one to four use cases backed by passing scenarios, then use the
+feature scenario and the recorder to exercise either the project's CLI or its
+UI. Wait for the bounded recording and its publication result before
 continuing. On resume, check the current execution's demo state before
 recording again. Failed deployments, failed tests, incomplete test capture and
 skipped scenarios are ineligible. Capture and publication have their own

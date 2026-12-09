@@ -150,7 +150,13 @@ feature_demo:
   execution_id: ""            # Passing test invocation before the demo
   kind: ""                    # cli | ui
   title: ""
+  chapters:                   # Storyboard use cases shown on camera, in order
+    - id: ""
+      title: ""
+      capability: ""
+      scenario: ""            # A scenario that passed in execution_id
   path: ""                    # Private local WebM; never a report URL
+  timeline: ""                # Private measured card and command times (seconds)
   sha256: ""
   url: ""                     # Only after verified publication
 

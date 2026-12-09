@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from autopoc.feature_demo import link_report, tests_passed as demo_eligible
 from autopoc.executive_inputs import seal_inputs, verify_inputs
+from autopoc.feature_demo import link_report
+from autopoc.feature_demo import tests_passed as demo_eligible
 from tests.test_executive_inputs import inputs
 
 
@@ -87,31 +88,172 @@ def test_sealed_clip_is_bound_to_review(tmp_path):
     assert verify_inputs(archive)["feature_demo_sha256"] == reviewed["feature_demo_sha256"]
 
 
+STORY = {
+    "title": "OpenShell sandboxes",
+    "pitch": "Run agent commands in isolated OpenShift sandboxes",
+    "passed": 2,
+    "chapters": [
+        {
+            "id": "create",
+            "title": "Start a sandbox",
+            "capability": "Isolation",
+            "scenario": "feature",
+        },
+        {
+            "id": "run",
+            "title": "Run as non-root",
+            "capability": "Least privilege",
+            "scenario": "second",
+        },
+    ],
+}
+
+
+class FakePage:
+    def __init__(self):
+        self.calls = []
+
+    def set_content(self, html):
+        pass
+
+    def evaluate(self, expression, value=None):
+        self.calls.append((expression, value))
+
+    def wait_for_timeout(self, delay):
+        pass
+
+    def shown(self):
+        return "".join(v[0] for e, v in self.calls if "terminal.append" in e)
+
+    def cards(self):
+        return [v for e, v in self.calls if "autopoc-card" in e and v]
+
+
 def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch):
     from autopoc.feature_recording import Terminal
 
-    class Page:
-        def __init__(self):
-            self.displayed = []
-
-        def set_content(self, html):
-            pass
-
-        def evaluate(self, expression, value):
-            self.displayed.append(value)
-
-        def wait_for_timeout(self, delay):
-            pass
-
     monkeypatch.chdir(tmp_path)
-    page = Page()
-    terminal = Terminal(page)
+    page = FakePage()
+    terminal = Terminal(page, STORY, 0)
     terminal.cli(["/bin/sh", "-c", "printf 'verified result\\n' > result.txt"])
     assert (tmp_path / "result.txt").read_text() == "verified result\n"
     assert terminal.cli(["cat", "result.txt"], expected="verified result") == "verified result\n"
-    assert "".join(page.displayed).endswith("$ cat result.txt\nverified result\n")
+    assert page.shown().endswith("$ cat result.txt\nverified result\n")
+    assert [e["command"] for e in terminal.timeline] == [
+        "/bin/sh -c 'printf '\"'\"'verified result\\n'\"'\"' > result.txt'",
+        "cat result.txt",
+    ]
     with pytest.raises(ValueError, match="assertion failed"):
         terminal.cli(["cat", "result.txt"], expected="wrong result")
+
+
+def test_storyboard_cards_follow_order_and_time_every_use_case():
+    from autopoc.feature_recording import Terminal
+
+    page = FakePage()
+    terminal = Terminal(page, STORY, 0)
+    terminal.intro()
+    with pytest.raises(ValueError, match="order"):
+        terminal.chapter("run")
+    terminal.chapter("create")
+    with pytest.raises(ValueError, match="skipped"):
+        terminal.outro()
+    terminal.chapter("run")
+    terminal.outro()
+    assert [e["event"] for e in terminal.timeline] == ["intro", "chapter", "chapter", "outro"]
+    assert all(0 < e["at"] <= e["end"] for e in terminal.timeline)
+    intro, first, second, outro = page.cards()
+    assert intro == [
+        "AutoPoC live demo",
+        "OpenShell sandboxes",
+        [STORY["pitch"], "2 use cases verified on OpenShift"],
+    ]
+    assert first[:2] == ["Use case 1 of 2", "Start a sandbox"]
+    assert "Verified by test scenario: second" in second[2]
+    assert outro[2] == ["✓ Start a sandbox", "✓ Run as non-root", "All 2 test scenarios passed"]
+
+
+def storyboard(**changes):
+    chapters = [dict(c) for c in STORY["chapters"]]
+    return {"pitch": STORY["pitch"], "chapters": chapters, **changes}
+
+
+def test_storyboard_accepts_only_passing_scenarios_and_plain_text():
+    from autopoc.feature_demo import validate_storyboard
+
+    state = passing_state()
+    state["poc_execute"]["results"].append({"scenario_name": "second", "status": "pass"})
+    assert validate_storyboard(storyboard(), state)["chapters"][1]["scenario"] == "second"
+    invalid = [
+        storyboard(chapters=[]),
+        storyboard(chapters=storyboard()["chapters"] * 3),
+        storyboard(chapters=[dict(STORY["chapters"][0], scenario="not-run")]),
+        storyboard(chapters=[dict(STORY["chapters"][0], title="[link](https://x.test)")]),
+        storyboard(chapters=[dict(STORY["chapters"][0], id="Bad ID")]),
+        storyboard(chapters=[STORY["chapters"][0], dict(STORY["chapters"][1], id="create")]),
+        storyboard(pitch="<script>"),
+        {"chapters": STORY["chapters"]},
+    ]
+    for case in invalid:
+        with pytest.raises(ValueError):
+            validate_storyboard(case, state)
+
+
+def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
+    import argparse
+    import subprocess
+
+    from autopoc import feature_demo
+
+    state = passing_state()
+    state["poc_execute"]["results"].append({"scenario_name": "second", "status": "pass"})
+    (tmp_path / "board.json").write_text(json.dumps(storyboard()))
+    (tmp_path / "demo.py").write_text("def run(terminal): pass\n")
+
+    class Recording:
+        def __init__(self, argv, **kwargs):
+            _script, clip, kind, story = argv[3:]
+            assert kind == "cli" and json.loads(Path(story).read_text())["passed"] == 2
+            Path(clip).write_bytes(b"clip")
+            events = [{"event": "chapter", "id": i, "at": 1, "end": 2} for i in ("create", "run")]
+            Path(clip).with_name("timeline.json").write_text(json.dumps(events))
+            self.pid = 0
+
+        def wait(self, timeout=None):
+            return 0
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    monkeypatch.setattr(subprocess, "Popen", Recording)
+    monkeypatch.setattr(feature_demo, "_verify_clip", lambda path, limit: 10.0)
+    args = argparse.Namespace(
+        title="OpenShell sandboxes",
+        timeout=60,
+        kind="cli",
+        script=tmp_path / "demo.py",
+        storyboard=tmp_path / "board.json",
+    )
+    demo = feature_demo.capture(tmp_path / "state.json", state, args)
+    assert demo["status"] == "captured"
+    assert [c["id"] for c in demo["chapters"]] == ["create", "run"]
+    assert json.loads(Path(demo["timeline"]).read_text())[1]["id"] == "run"
+
+
+def test_report_lists_verified_use_cases(tmp_path):
+    state = passing_state()
+    state["feature_demo"] = {
+        "status": "published",
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "title": "OpenShell",
+        "url": "https://drive.google.com/file/d/abc/view",
+        "chapters": STORY["chapters"],
+    }
+    report = tmp_path / "poc-report.md"
+    report.write_text("# PoC report\n")
+    link_report(report, state)
+    text = report.read_text()
+    assert "- Start a sandbox: Isolation (test `feature`)" in text
+    assert "- Run as non-root: Least privilege (test `second`)" in text
 
 
 @pytest.mark.parametrize("with_voiceover", [False, True])
@@ -160,7 +302,7 @@ def test_appended_video_retains_narration_and_captions(tmp_path, with_voiceover)
     tracks = None
     if with_voiceover:
         from autopoc.demo_voiceover import captions
-        from autopoc.executive_speech import _write_wav, SAMPLE_RATE
+        from autopoc.executive_speech import SAMPLE_RATE, _write_wav
 
         slide_pcm, demo_pcm, merged = (
             tmp_path / name for name in ("slides.wav", "demo.wav", "both.vtt")

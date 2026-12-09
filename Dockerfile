@@ -23,7 +23,7 @@ USER 0
 RUN dnf update -y --security && dnf install -y \
     nss nspr atk at-spi2-atk cups-libs libdrm libXcomposite libXdamage libXrandr \
     libXi libXtst libXScrnSaver mesa-libgbm pango alsa-lib gtk3 dbus-libs \
-    liberation-mono-fonts fontconfig && \
+    liberation-mono-fonts liberation-sans-fonts fontconfig && \
     dnf remove -y vim-minimal vim-filesystem rsync && \
     dnf clean all && \
     rm -rf /var/cache/dnf

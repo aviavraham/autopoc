@@ -71,6 +71,46 @@ def validate_demo_cues(cues: list[dict]) -> None:
         previous = start
 
 
+def _short_text(value: object, limit: int) -> bool:
+    return (
+        isinstance(value, str)
+        and 1 <= len(value) <= limit
+        and value == value.strip()
+        and value.isprintable()
+        and not any(character in value for character in "<>`[]\\")
+        and sanitize_text(value) == value
+    )
+
+
+def validate_storyboard(storyboard: object, state: dict) -> dict:
+    """Bind every on-camera use case to a scenario that passed in this execution."""
+    passed = {item.get("scenario_name") for item in state["poc_execute"]["results"]}
+    if (
+        not isinstance(storyboard, dict)
+        or set(storyboard) != {"pitch", "chapters"}
+        or not _short_text(storyboard["pitch"], 120)
+    ):
+        raise ValueError("Expected a storyboard with a short pitch and chapters")
+    chapters = storyboard["chapters"]
+    if not isinstance(chapters, list) or not 1 <= len(chapters) <= 4:
+        raise ValueError("Expected one to four storyboard chapters")
+    for chapter in chapters:
+        if not (
+            isinstance(chapter, dict)
+            and set(chapter) == {"id", "title", "capability", "scenario"}
+            and isinstance(chapter["id"], str)
+            and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", chapter["id"])
+            and _short_text(chapter["title"], 60)
+            and _short_text(chapter["capability"], 40)
+            and _short_text(chapter["scenario"], 80)
+            and chapter["scenario"] in passed
+        ):
+            raise ValueError("Each chapter needs a short title, capability and passing scenario")
+    if len({chapter["id"] for chapter in chapters}) != len(chapters):
+        raise ValueError("Storyboard chapter IDs must be unique")
+    return storyboard
+
+
 def _current_demo(state: dict) -> dict:
     demo = state.get("feature_demo") or {}
     run_id = (state.get("project") or {}).get("run_id")
@@ -91,11 +131,19 @@ def link_report(path: Path, state: dict) -> None:
     demo = _current_demo(state)
     status = demo.get("status")
     url = demo.get("url") or ""
+    # Chapter text was validated at capture as short plain text without Markdown links.
+    shown = "".join(
+        f"\n- {chapter['title']}: {chapter['capability']} (test `{chapter['scenario']}`)"
+        for chapter in demo.get("chapters", [])
+    )
+    shown = (
+        f"\n\nUse cases shown, each verified by a passing test scenario:\n{shown}" if shown else ""
+    )
     if status == "published" and DRIVE_URL.fullmatch(url):
         title = re.sub(r"[\[\]\\\r\n]", " ", sanitize_text(demo["title"]))
-        block = f"## Live use-case recording\n\n[{title}]({url})"
+        block = f"## Live use-case recording\n\n[{title}]({url}){shown}"
     elif status == "captured":
-        block = "## Live use-case recording\n\nThe scenario passed. Video publication is pending."
+        block = f"## Live use-case recording\n\nThe scenario passed. Video publication is pending.{shown}"
     elif status == "failed":
         block = "## Live use-case recording\n\nThe feature demo failed. See the independent demo status."
     else:
@@ -157,6 +205,9 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
         raise ValueError("Invalid feature demo title")
     if not 5 <= args.timeout <= 120:
         raise ValueError("Feature demo timeout must be between 5 and 120 seconds")
+    if not isinstance(args.storyboard, Path) or args.storyboard.is_symlink():
+        raise ValueError("Expected an agent-authored storyboard")
+    storyboard = validate_storyboard(json.loads(args.storyboard.read_text()), state)
 
     namespace = state["apply"]["namespace"]
     cluster = subprocess.run(
@@ -174,11 +225,15 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
     base.mkdir(mode=0o700, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="capture-", dir=base))
     path = directory / CLIP_NAME
+    story = directory / "story.json"
+    passed = len(state["poc_execute"]["results"])
+    story.write_text(json.dumps({**storyboard, "title": title, "passed": passed}))
     demo = {
         "run_id": run_id,
         "execution_id": execution_id,
         "title": title,
         "kind": args.kind,
+        "chapters": storyboard["chapters"],
         "status": "in_progress",
     }
     state["feature_demo"] = demo
@@ -194,6 +249,7 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
                     str(args.script.resolve()),
                     str(path),
                     args.kind,
+                    str(story),
                 ],
                 cwd=args.script.resolve().parent,
                 env={**os.environ, "AUTOPOC_FEATURE_NAMESPACE": namespace},
@@ -209,8 +265,12 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
                 process.wait()
                 raise ValueError("Feature demo timed out") from None
         _verify_clip(path, args.timeout + 5)
-        demo.update(status="captured", path=str(path), sha256=_sha(path))
-    except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+        timeline = directory / "timeline.json"
+        shown = [e.get("id") for e in json.loads(timeline.read_text()) if e["event"] == "chapter"]
+        if shown != [chapter["id"] for chapter in storyboard["chapters"]]:
+            raise ValueError("Recorded chapters differ from the storyboard")
+        demo.update(status="captured", path=str(path), sha256=_sha(path), timeline=str(timeline))
+    except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError):
         demo.update(status="failed", reason="Scenario or video validation failed")
     _write(state_path, state)
     return demo
@@ -248,7 +308,9 @@ def prepare_review(state: dict) -> dict:
     images = sorted(str(image) for image in sheets.glob("sheet-*.png"))
     if not images:
         raise ValueError("No feature demo review frames were generated")
-    return {"sha256": demo["sha256"], "images": images}
+    # Exact chapter and command times let narration cues match the visible action.
+    timeline = json.loads(Path(demo["timeline"]).read_text()) if demo.get("timeline") else []
+    return {"sha256": demo["sha256"], "images": images, "timeline": timeline}
 
 
 def publish(state_path: Path, state: dict, reviewed_sha256: str) -> dict:
@@ -304,6 +366,7 @@ def register_feature_demo_commands(subparsers) -> None:
     runner = subparsers.add_parser("feature-demo-capture")
     runner.add_argument("--script", type=Path, required=True)
     runner.add_argument("--kind", choices=("cli", "ui"), required=True)
+    runner.add_argument("--storyboard", type=Path, required=True)
     runner.add_argument("--title", required=True)
     runner.add_argument("--timeout", type=int, default=120)
     reviewer = subparsers.add_parser("feature-demo-review")

@@ -328,14 +328,15 @@ assertions, "unproven" used as a defect without evidence, and a lengthy recap
 when the visible slide already introduces next actions. Preserve the exact
 failed/incomplete statuses and explicit empty-inventory message.
 
-For a CLI demo, inspect the recording from this execution. Write a short opening
-sentence about the use case and a few plain-language cues for its main steps and
-visible result. Give the independent reviewer the frames, cue text, start times
-in seconds from the clip start, and the exact clip hash. Leave quiet time during
-waits. Use at most eight cues of up to thirty words each. For example, the
-OpenShell sequence introduces a disposable sandbox, shows readiness, checks a
-non-root user, reads back a file, and deletes the sandbox. Measure the times
-from this run, since the pod startup time varies between recordings.
+For a recorded demo, inspect the recording from this execution. Write one cue
+for the opening card that says what the project lets the user do, one cue per
+chapter card that says why the use case matters, and, if room remains, a cue for
+a key visible result. Take each start time from the `timeline` returned by
+`feature-demo-review`: the card's `at`, or a `command` event's `at` for a
+result. Never estimate times from frames, since pod startup time varies between
+recordings. Give the independent reviewer the frames, cue text, start times in
+seconds from the clip start, and the exact clip hash. Leave quiet time during
+waits. Use at most eight cues of up to thirty words each.
 
 Resolve findings and rerun review of the final bytes. Save `review.json` only
 after the actual independent review approves: `schema_version: 3`,
@@ -361,24 +362,24 @@ tested compatible image digest. Schema/template/policy is exactly (3,4,2);
 scene-plan schema remains 2. Legacy (1,1,1), (1,2,1), (2,3,1) seals recover with
 their saved bytes and original image pins.
 
-Compute the four review identities from the exact final files, after actual
-independent approval, and insert them into that review result:
-
 When `feature_demo.status` is `published` for the current test execution,
 include its local clip as the last chapter of the executive video. Record the
-reviewed clip's `feature_demo_sha256` in `review.json` and add
-`--feature-demo "$FEATURE_DEMO_PATH"` to the seal command. Use a renderer
-digest that supports timed demo narration. Put the approved cues in the same
-review as `feature_demo_narration`, an array of objects such as
-`{"at": 0.25, "text": "We’ll run a command inside a temporary sandbox."}`.
-Keep them in increasing time order. The offline renderer adds the Heart voice
-and English captions to the final chapter and writes a standalone
-`feature-demo.mp4` in its output directory. If a line runs into the next cue
-or past the end, shorten it and review the new wording before sealing again. Leave the option and hash out
-when the clip is unavailable or its combined size exceeds the sealed input
-limit. The standalone report link stays available. The renderer preserves
-the slide narration and captions, and keeps a valid slide video if appending
-the clip fails.
+reviewed clip's `feature_demo_sha256` in `review.json` and add `--feature-demo
+"$FEATURE_DEMO_PATH"` to the seal command. Use a renderer digest that supports
+timed demo narration. Put the approved cues in the same review as
+`feature_demo_narration`, an array of objects such as `{"at": 0.25, "text":
+"We’ll run a command inside a temporary sandbox."}`. Keep them in increasing
+time order. The offline renderer adds the Heart voice and English captions to
+the final chapter and writes a standalone `feature-demo.mp4` in its output
+directory. If a line runs into the next cue or past the end, shorten it and
+review the new wording before sealing again. Leave the option and hash out when
+the clip is unavailable or its combined size exceeds the sealed input limit. The
+standalone report link stays available. The renderer preserves the slide
+narration and captions, and keeps a valid slide video if appending the clip
+fails.
+
+Compute the four review identities from the exact final files, after actual
+independent approval, and insert them into that review result:
 
 ```bash
 sha256sum "$NARRATIVE_JSON" "$EVIDENCE_ZIP" "$SCENES_JSON" "$VISUALS_ZIP"

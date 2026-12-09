@@ -1,0 +1,23 @@
+{
+  "pitch": "Run agent commands in isolated, disposable sandboxes on OpenShift",
+  "chapters": [
+    {
+      "id": "sandbox",
+      "title": "Start an isolated sandbox",
+      "capability": "Sandbox lifecycle",
+      "scenario": "sandbox_lifecycle"
+    },
+    {
+      "id": "non-root",
+      "title": "Run commands as a non-root user",
+      "capability": "Least privilege",
+      "scenario": "non_root_execution"
+    },
+    {
+      "id": "workspace",
+      "title": "Write and read back a workspace file",
+      "capability": "Sandbox workspace",
+      "scenario": "sandbox_file_io"
+    }
+  ]
+}

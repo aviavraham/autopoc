@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Implemented locally | Timed CLI narration complete. OpenShift rollout pending |
+| Phase 11: Live feature demo | Implemented locally | Use-case storyboard and timed CLI narration complete. OpenShift rollout pending |
 
 ## Architecture
 
@@ -2093,6 +2093,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Append a reviewed clip to the executive slide video | ✅ Implemented |
 | Provide the OpenShell sandbox workflow as the first example | ✅ Implemented |
 | Narrate the recorded CLI workflow using timed, reviewed cues | ✅ Implemented |
+| Structure the demo as use-case chapters backed by passing tests | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2102,3 +2103,16 @@ of the use case and the actions visible in the terminal. It places each line at
 its reviewed timestamp and measures the synthesized samples for caption timing.
 The OpenShell example uses five cues across the original 46.72-second capture.
 The narrated clip is also available as a standalone MP4 in the render output.
+
+### ✅ Tell a use-case story
+
+The worker writes a storyboard of one to four use cases from the evaluation,
+plan and passing tests. Each chapter names a scenario that passed in the same
+execution, and capture rejects any other. The recorder shows an opening card
+with the pitch, a card per use case with its capability and verifying test, a
+persistent chapter header above the terminal, and a closing card with the
+verified results. It writes the measured card and command times to a private
+timeline, which the review command returns for frame checks and narration cue
+placement. The report lists the use cases shown. A local two-chapter capture
+measured 23.2 seconds, and the card transitions matched the timeline within
+0.2 seconds.
