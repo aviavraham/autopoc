@@ -2094,6 +2094,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Provide the OpenShell sandbox workflow as the first example | ✅ Implemented |
 | Narrate the recorded CLI workflow using timed, reviewed cues | ✅ Implemented |
 | Structure the demo as use-case chapters backed by passing tests | ✅ Implemented |
+| Frame the demo for business decision-makers | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2116,3 +2117,13 @@ timeline, which the review command returns for frame checks and narration cue
 placement. The report lists the use cases shown. A local two-chapter capture
 measured 23.2 seconds, and the card transitions matched the timeline within
 0.2 seconds.
+
+### ✅ Frame the demo for business decision-makers
+
+The audience is product managers, CTO office stakeholders and business unit
+managers. The storyboard adds the business problem, a business value line per
+use case and a closing takeaway limited to what the run verified. The opening
+card presents the challenge and solution, and the closing card ends on the
+takeaway. Every action on camera carries a plain-language caption that turns
+green only after the step's own checks pass, and the timeline records each
+step. A local three-chapter capture measured 27.8 seconds.

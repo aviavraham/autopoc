@@ -90,19 +90,23 @@ def test_sealed_clip_is_bound_to_review(tmp_path):
 
 STORY = {
     "title": "OpenShell sandboxes",
+    "problem": "Agents need to run code without risking shared systems",
     "pitch": "Run agent commands in isolated OpenShift sandboxes",
+    "takeaway": "Agents can act on OpenShift with every task contained",
     "passed": 2,
     "chapters": [
         {
             "id": "create",
             "title": "Start a sandbox",
             "capability": "Isolation",
+            "value": "Each task gets a clean environment",
             "scenario": "feature",
         },
         {
             "id": "run",
             "title": "Run as non-root",
             "capability": "Least privilege",
+            "value": "Mistakes cannot take over the cluster",
             "scenario": "second",
         },
     ],
@@ -126,7 +130,10 @@ class FakePage:
         return "".join(v[0] for e, v in self.calls if "terminal.append" in e)
 
     def cards(self):
-        return [v for e, v in self.calls if "autopoc-card" in e and v]
+        return [v for e, v in self.calls if "card.id" in e]
+
+    def captions(self):
+        return [tuple(v) for e, v in self.calls if "autopoc-caption'" in e and "box" in e]
 
 
 def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch):
@@ -135,19 +142,48 @@ def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch)
     monkeypatch.chdir(tmp_path)
     page = FakePage()
     terminal = Terminal(page, STORY, 0)
-    terminal.cli(["/bin/sh", "-c", "printf 'verified result\\n' > result.txt"])
+    terminal.intro()
+    terminal.chapter("create")
+    terminal.cli(
+        ["/bin/sh", "-c", "printf 'verified result\\n' > result.txt"], caption="Save a result"
+    )
     assert (tmp_path / "result.txt").read_text() == "verified result\n"
-    assert terminal.cli(["cat", "result.txt"], expected="verified result") == "verified result\n"
+    output = terminal.cli(["cat", "result.txt"], caption="Read it back", expected="verified result")
+    assert output == "verified result\n"
     assert page.shown().endswith("$ cat result.txt\nverified result\n")
-    assert [e["command"] for e in terminal.timeline] == [
-        "/bin/sh -c 'printf '\"'\"'verified result\\n'\"'\"' > result.txt'",
-        "cat result.txt",
-    ]
+    commands = [e["command"] for e in terminal.timeline if e["event"] == "command"]
+    assert commands[1] == "cat result.txt"
     with pytest.raises(ValueError, match="assertion failed"):
-        terminal.cli(["cat", "result.txt"], expected="wrong result")
+        terminal.cli(["cat", "result.txt"], caption="Check", expected="wrong result")
+    # A failed check never turns its caption green.
+    assert page.captions()[-1] == ("Check", False)
 
 
-def test_storyboard_cards_follow_order_and_time_every_use_case():
+def test_steps_explain_actions_and_turn_green_only_after_checks(tmp_path, monkeypatch):
+    from autopoc.feature_recording import Terminal
+
+    monkeypatch.chdir(tmp_path)
+    page = FakePage()
+    terminal = Terminal(page, STORY, 0)
+    with pytest.raises(ValueError, match="chapter"):
+        terminal.cli(["true"], caption="Too early")
+    terminal.chapter("create")
+    with pytest.raises(ValueError, match="caption"):
+        terminal.cli(["true"])
+    with pytest.raises(ValueError, match="plain text"):
+        terminal.cli(["true"], caption="See [docs](https://x.test)")
+    with terminal.step("Commands run without admin rights"):
+        assert terminal.cli(["echo", "1000"]).strip() == "1000"
+        assert page.captions()[-1] == ("Commands run without admin rights", False)
+        with pytest.raises(ValueError, match="nested"), terminal.step("Nested"):
+            pass
+    assert page.captions()[-1] == ("Commands run without admin rights", True)
+    steps = [e for e in terminal.timeline if e["event"] == "step"]
+    assert steps[-1]["text"] == "Commands run without admin rights"
+    assert steps[-1]["at"] <= steps[-1]["end"]
+
+
+def test_storyboard_cards_frame_the_business_story():
     from autopoc.feature_recording import Terminal
 
     page = FakePage()
@@ -166,16 +202,27 @@ def test_storyboard_cards_follow_order_and_time_every_use_case():
     assert intro == [
         "AutoPoC live demo",
         "OpenShell sandboxes",
-        [STORY["pitch"], "2 use cases verified on OpenShift"],
+        [f"Challenge: {STORY['problem']}", f"Solution: {STORY['pitch']}"],
+        "2 use cases, each verified by a passing test on OpenShift",
+        False,
     ]
-    assert first[:2] == ["Use case 1 of 2", "Start a sandbox"]
-    assert "Verified by test scenario: second" in second[2]
-    assert outro[2] == ["✓ Start a sandbox", "✓ Run as non-root", "All 2 test scenarios passed"]
+    assert first[:3] == [
+        "Use case 1 of 2 · Isolation",
+        "Start a sandbox",
+        ["Each task gets a clean environment"],
+    ]
+    assert second[3] == "Evidence: automated test second passed on OpenShift"
+    assert outro[2:] == [
+        ["✓ Start a sandbox", "✓ Run as non-root", "All 2 automated test scenarios passed"],
+        STORY["takeaway"],
+        True,
+    ]
 
 
 def storyboard(**changes):
     chapters = [dict(c) for c in STORY["chapters"]]
-    return {"pitch": STORY["pitch"], "chapters": chapters, **changes}
+    keys = ("problem", "pitch", "takeaway")
+    return {**{key: STORY[key] for key in keys}, "chapters": chapters, **changes}
 
 
 def test_storyboard_accepts_only_passing_scenarios_and_plain_text():
@@ -184,15 +231,19 @@ def test_storyboard_accepts_only_passing_scenarios_and_plain_text():
     state = passing_state()
     state["poc_execute"]["results"].append({"scenario_name": "second", "status": "pass"})
     assert validate_storyboard(storyboard(), state)["chapters"][1]["scenario"] == "second"
+    first = STORY["chapters"][0]
     invalid = [
         storyboard(chapters=[]),
         storyboard(chapters=storyboard()["chapters"] * 3),
-        storyboard(chapters=[dict(STORY["chapters"][0], scenario="not-run")]),
-        storyboard(chapters=[dict(STORY["chapters"][0], title="[link](https://x.test)")]),
-        storyboard(chapters=[dict(STORY["chapters"][0], id="Bad ID")]),
-        storyboard(chapters=[STORY["chapters"][0], dict(STORY["chapters"][1], id="create")]),
+        storyboard(chapters=[dict(first, scenario="not-run")]),
+        storyboard(chapters=[dict(first, title="[link](https://x.test)")]),
+        storyboard(chapters=[dict(first, value="x" * 91)]),
+        storyboard(chapters=[{k: v for k, v in first.items() if k != "value"}]),
+        storyboard(chapters=[dict(first, id="Bad ID")]),
+        storyboard(chapters=[first, dict(STORY["chapters"][1], id="create")]),
         storyboard(pitch="<script>"),
-        {"chapters": STORY["chapters"]},
+        storyboard(takeaway=""),
+        {"pitch": STORY["pitch"], "chapters": STORY["chapters"]},
     ]
     for case in invalid:
         with pytest.raises(ValueError):
@@ -252,8 +303,10 @@ def test_report_lists_verified_use_cases(tmp_path):
     report.write_text("# PoC report\n")
     link_report(report, state)
     text = report.read_text()
-    assert "- Start a sandbox: Isolation (test `feature`)" in text
-    assert "- Run as non-root: Least privilege (test `second`)" in text
+    assert (
+        "- Start a sandbox: Each task gets a clean environment (Isolation; test `feature`)" in text
+    )
+    assert "- Run as non-root: Mistakes cannot take over the cluster" in text
 
 
 @pytest.mark.parametrize("with_voiceover", [False, True])

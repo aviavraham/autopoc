@@ -1,22 +1,27 @@
 {
-  "pitch": "Run agent commands in isolated, disposable sandboxes on OpenShift",
+  "problem": "AI agents need to run code, but running it on shared systems is risky",
+  "pitch": "OpenShell gives each agent task its own disposable, locked-down sandbox on OpenShift",
+  "takeaway": "Teams can let AI agents run code on OpenShift with every task safely contained",
   "chapters": [
     {
       "id": "sandbox",
-      "title": "Start an isolated sandbox",
+      "title": "Start an isolated sandbox on demand",
       "capability": "Sandbox lifecycle",
+      "value": "Each task gets a clean, separate environment in seconds",
       "scenario": "sandbox_lifecycle"
     },
     {
       "id": "non-root",
-      "title": "Run commands as a non-root user",
+      "title": "Run agent commands without admin rights",
       "capability": "Least privilege",
+      "value": "A mistake or bad instruction cannot take over the cluster",
       "scenario": "non_root_execution"
     },
     {
       "id": "workspace",
-      "title": "Write and read back a workspace file",
+      "title": "Keep task results inside the sandbox",
       "capability": "Sandbox workspace",
+      "value": "Work stays contained and is removed with the sandbox",
       "scenario": "sandbox_file_io"
     }
   ]

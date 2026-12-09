@@ -154,6 +154,7 @@ feature_demo:
     - id: ""
       title: ""
       capability: ""
+      value: ""               # Why the use case matters to the business
       scenario: ""            # A scenario that passed in execution_id
   path: ""                    # Private local WebM; never a report URL
   timeline: ""                # Private measured card and command times (seconds)

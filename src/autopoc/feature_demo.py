@@ -71,7 +71,8 @@ def validate_demo_cues(cues: list[dict]) -> None:
         previous = start
 
 
-def _short_text(value: object, limit: int) -> bool:
+def short_plain_text(value: object, limit: int) -> bool:
+    """Accept short on-screen text that cannot form Markdown links, code or markup."""
     return (
         isinstance(value, str)
         and 1 <= len(value) <= limit
@@ -87,25 +88,28 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     passed = {item.get("scenario_name") for item in state["poc_execute"]["results"]}
     if (
         not isinstance(storyboard, dict)
-        or set(storyboard) != {"pitch", "chapters"}
-        or not _short_text(storyboard["pitch"], 120)
+        or set(storyboard) != {"problem", "pitch", "takeaway", "chapters"}
+        or not all(
+            short_plain_text(storyboard[key], 120) for key in ("problem", "pitch", "takeaway")
+        )
     ):
-        raise ValueError("Expected a storyboard with a short pitch and chapters")
+        raise ValueError("Expected a storyboard with a short problem, pitch, takeaway and chapters")
     chapters = storyboard["chapters"]
     if not isinstance(chapters, list) or not 1 <= len(chapters) <= 4:
         raise ValueError("Expected one to four storyboard chapters")
     for chapter in chapters:
         if not (
             isinstance(chapter, dict)
-            and set(chapter) == {"id", "title", "capability", "scenario"}
+            and set(chapter) == {"id", "title", "capability", "value", "scenario"}
             and isinstance(chapter["id"], str)
             and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", chapter["id"])
-            and _short_text(chapter["title"], 60)
-            and _short_text(chapter["capability"], 40)
-            and _short_text(chapter["scenario"], 80)
+            and short_plain_text(chapter["title"], 60)
+            and short_plain_text(chapter["capability"], 40)
+            and short_plain_text(chapter["value"], 90)
+            and short_plain_text(chapter["scenario"], 80)
             and chapter["scenario"] in passed
         ):
-            raise ValueError("Each chapter needs a short title, capability and passing scenario")
+            raise ValueError("Each chapter needs a short title, capability, value and passing test")
     if len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Storyboard chapter IDs must be unique")
     return storyboard
@@ -133,7 +137,8 @@ def link_report(path: Path, state: dict) -> None:
     url = demo.get("url") or ""
     # Chapter text was validated at capture as short plain text without Markdown links.
     shown = "".join(
-        f"\n- {chapter['title']}: {chapter['capability']} (test `{chapter['scenario']}`)"
+        f"\n- {chapter['title']}: {chapter['value']}"
+        f" ({chapter['capability']}; test `{chapter['scenario']}`)"
         for chapter in demo.get("chapters", [])
     )
     shown = (

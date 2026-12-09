@@ -328,12 +328,15 @@ assertions, "unproven" used as a defect without evidence, and a lengthy recap
 when the visible slide already introduces next actions. Preserve the exact
 failed/incomplete statuses and explicit empty-inventory message.
 
-For a recorded demo, inspect the recording from this execution. Write one cue
-for the opening card that says what the project lets the user do, one cue per
-chapter card that says why the use case matters, and, if room remains, a cue for
-a key visible result. Take each start time from the `timeline` returned by
-`feature-demo-review`: the card's `at`, or a `command` event's `at` for a
-result. Never estimate times from frames, since pod startup time varies between
+For a recorded demo, inspect the recording from this execution. Speak to
+product managers, CTO office stakeholders and business unit managers: say what
+the project lets a team do and why each result matters, not which command
+runs. Write one cue for the opening card that states the problem and the
+solution, one cue per chapter card about its business value, and, if room
+remains, a cue for a key verified result. Don't read the on-screen text aloud
+word for word. Take each start time from the `timeline` returned by
+`feature-demo-review`: the card's `at`, or a `step` event's `at` for a result.
+Never estimate times from frames, since pod startup time varies between
 recordings. Give the independent reviewer the frames, cue text, start times in
 seconds from the clip start, and the exact clip hash. Leave quiet time during
 waits. Use at most eight cues of up to thirty words each.
@@ -368,15 +371,15 @@ reviewed clip's `feature_demo_sha256` in `review.json` and add `--feature-demo
 "$FEATURE_DEMO_PATH"` to the seal command. Use a renderer digest that supports
 timed demo narration. Put the approved cues in the same review as
 `feature_demo_narration`, an array of objects such as `{"at": 0.25, "text":
-"We’ll run a command inside a temporary sandbox."}`. Keep them in increasing
-time order. The offline renderer adds the Heart voice and English captions to
-the final chapter and writes a standalone `feature-demo.mp4` in its output
-directory. If a line runs into the next cue or past the end, shorten it and
-review the new wording before sealing again. Leave the option and hash out when
-the clip is unavailable or its combined size exceeds the sealed input limit. The
-standalone report link stays available. The renderer preserves the slide
-narration and captions, and keeps a valid slide video if appending the clip
-fails.
+"Agents can now run code safely, each task in its own sandbox."}`. Keep them in
+increasing time order. The offline renderer adds the Heart voice and English
+captions to the final chapter and writes a standalone `feature-demo.mp4` in its
+output directory. If a line runs into the next cue or past the end, shorten it
+and review the new wording before sealing again. Leave the option and hash out
+when the clip is unavailable or its combined size exceeds the sealed input
+limit. The standalone report link stays available. The renderer preserves the
+slide narration and captions, and keeps a valid slide video if appending the
+clip fails.
 
 Compute the four review identities from the exact final files, after actual
 independent approval, and insert them into that review result:

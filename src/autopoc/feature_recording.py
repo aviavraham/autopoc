@@ -10,16 +10,19 @@ import runpy
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from shlex import join
 from typing import TYPE_CHECKING
 
 from autopoc.evidence import sanitize_text
+from autopoc.feature_demo import short_plain_text
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-INTRO_MS, CHAPTER_MS, OUTRO_MS = 3500, 2500, 4000
+INTRO_MS, CHAPTER_MS, STEP_DONE_MS, OUTRO_MS = 3500, 2500, 1200, 4000
 # Remove common terminal escape sequences before showing text in the recording.
 _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-_])")
 _TERMINAL = """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -29,12 +32,13 @@ header{display:flex;gap:18px;align-items:center;padding:14px 28px;background:#15
 font:600 20px/1.3 sans-serif}header:empty{display:none}
 #step{color:#9fb3c8}#use{flex:1}
 #tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px}
-pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px 140px}
 .prompt{color:#7ee787}.command{color:#ffd866}
 </style><header id="bar"></header><pre id="terminal"></pre></html>"""
 # Cards are built with DOM APIs and textContent so storyboard text is never
 # parsed as HTML, and a project's markup cannot alter them.
-_SHOW_CARD = """([kicker, title, lines]) => {
+_SHOW_CARD = """([kicker, title, lines, footer, prominent]) => {
+  document.getElementById('autopoc-caption')?.remove();
   const card = document.createElement('div');
   card.id = 'autopoc-card';
   Object.assign(card.style, {position: 'fixed', inset: '0', zIndex: '2147483647',
@@ -51,7 +55,29 @@ _SHOW_CARD = """([kicker, title, lines]) => {
     letterSpacing: '0.08em', textTransform: 'uppercase'});
   add(title, {font: '700 56px/1.15 sans-serif', margin: '18px 0 28px'});
   for (const line of lines) add(line, {font: '28px/1.5 sans-serif', color: '#c9d6e3'});
+  add(footer, prominent
+    ? {font: '600 32px/1.35 sans-serif', marginTop: '36px', paddingLeft: '20px',
+       borderLeft: '6px solid #ee0000'}
+    : {font: '20px/1.4 sans-serif', marginTop: '36px', color: '#8aa0b6'});
   (document.body || document.documentElement).append(card);
+}"""
+# A lower-third caption explains each step in plain language and turns green
+# only after the step's own checks pass.
+_CAPTION = """([text, done]) => {
+  let box = document.getElementById('autopoc-caption');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'autopoc-caption';
+    Object.assign(box.style, {position: 'fixed', left: '50%', bottom: '40px',
+      transform: 'translateX(-50%)', zIndex: '2147483646', width: 'max-content',
+      maxWidth: '1100px',
+      padding: '14px 28px', borderRadius: '12px', background: 'rgba(11, 18, 32, 0.92)',
+      font: '600 30px/1.3 sans-serif', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)'});
+    (document.body || document.documentElement).append(box);
+  }
+  box.textContent = (done ? '\u2713 ' : '\u25b6 ') + text;
+  box.style.color = done ? '#7ee787' : '#ffffff';
+  box.style.border = '2px solid ' + (done ? '#2ea043' : '#ee0000');
 }"""
 _HIDE_CARD = "() => document.getElementById('autopoc-card')?.remove()"
 
@@ -68,21 +94,36 @@ class Recorder:
         self.origin = origin
         self.timeline: list[dict] = []
         self._next = 0
+        self._in_step = False
 
     def _now(self) -> float:
         return round(time.monotonic() - self.origin, 2)
 
-    def _card(self, event: dict, kicker: str, title: str, lines: list[str], delay: int) -> None:
+    def _card(
+        self,
+        event: dict,
+        kicker: str,
+        title: str,
+        lines: list[str],
+        footer: str,
+        delay: int,
+        *,
+        prominent: bool = False,
+    ) -> None:
         event["at"] = self._now()
-        self.page.evaluate(_SHOW_CARD, [kicker, title, lines])
+        self.page.evaluate(_SHOW_CARD, [kicker, title, lines, footer, prominent])
         self.page.wait_for_timeout(delay)
         event["end"] = self._now()
         self.timeline.append(event)
 
     def intro(self) -> None:
-        count = len(self.story["chapters"])
-        lines = [self.story["pitch"], f"{count} use case{'s' * (count > 1)} verified on OpenShift"]
-        self._card({"event": "intro"}, "AutoPoC live demo", self.story["title"], lines, INTRO_MS)
+        story = self.story
+        count = len(story["chapters"])
+        lines = [f"Challenge: {story['problem']}", f"Solution: {story['pitch']}"]
+        footer = (
+            f"{count} use case{'s' * (count > 1)}, each verified by a passing test on OpenShift"
+        )
+        self._card({"event": "intro"}, "AutoPoC live demo", story["title"], lines, footer, INTRO_MS)
         self.page.evaluate(_HIDE_CARD)
 
     def chapter(self, chapter_id: str) -> None:
@@ -94,9 +135,10 @@ class Recorder:
         self._next += 1
         self._card(
             {"event": "chapter", "id": chapter_id},
-            f"Use case {self._next} of {len(chapters)}",
+            f"Use case {self._next} of {len(chapters)} · {chapter['capability']}",
             chapter["title"],
-            [chapter["capability"], f"Verified by test scenario: {chapter['scenario']}"],
+            [chapter["value"]],
+            f"Evidence: automated test {chapter['scenario']} passed on OpenShift",
             CHAPTER_MS,
         )
         self._entered(chapter)
@@ -105,15 +147,41 @@ class Recorder:
     def _entered(self, chapter: dict) -> None:
         """Hook for recorders that show the active use case outside the card."""
 
+    @contextmanager
+    def step(self, caption: str) -> Iterator[None]:
+        """Explain one step on screen and mark it done only after its checks pass."""
+        if not self._next:
+            raise ValueError("Start a storyboard chapter before its first step")
+        if self._in_step or not short_plain_text(caption, 80):
+            raise ValueError("Step captions must be short plain text and not nested")
+        event = {"event": "step", "at": self._now(), "text": caption}
+        self.page.evaluate(_CAPTION, [caption, False])
+        self._in_step = True
+        try:
+            yield
+        finally:
+            self._in_step = False
+        self.page.evaluate(_CAPTION, [caption, True])
+        event["end"] = self._now()
+        self.timeline.append(event)
+        # Hold the green check long enough for viewers to register the outcome.
+        self.page.wait_for_timeout(STEP_DONE_MS)
+
     def outro(self) -> None:
         chapters = self.story["chapters"]
         if self._next != len(chapters):
             raise ValueError("Scenario skipped storyboard chapters")
         lines = [f"✓ {chapter['title']}" for chapter in chapters]
-        lines.append(f"All {self.story['passed']} test scenarios passed")
+        lines.append(f"All {self.story['passed']} automated test scenarios passed")
         # The final card stays on screen so the clip ends on the verified outcome.
         self._card(
-            {"event": "outro"}, "Verified on OpenShift", self.story["title"], lines, OUTRO_MS
+            {"event": "outro"},
+            "Verified on OpenShift",
+            self.story["title"],
+            lines,
+            self.story["takeaway"],
+            OUTRO_MS,
+            prominent=True,
         )
 
 
@@ -152,8 +220,27 @@ class Terminal(Recorder):
             ],
         )
 
-    def cli(self, argv: list[str], *, expected: str | None = None, stdin: str = "") -> str:
-        """Run a CLI with real exit/output assertions and record the sanitized transcript."""
+    def cli(
+        self,
+        argv: list[str],
+        *,
+        caption: str | None = None,
+        expected: str | None = None,
+        stdin: str = "",
+    ) -> str:
+        """Run a CLI under a plain-language caption with real exit/output assertions.
+
+        Omit the caption only inside ``step()``, when the scenario checks the
+        returned output before the step is marked done.
+        """
+        if caption is None:
+            if not self._in_step:
+                raise ValueError("Every CLI command needs a caption or an enclosing step")
+            return self._run(argv, expected, stdin)
+        with self.step(caption):
+            return self._run(argv, expected, stdin)
+
+    def _run(self, argv: list[str], expected: str | None, stdin: str) -> str:
         if len(stdin.encode()) > 4096:
             raise ValueError("CLI input exceeds the feature recording limit")
         command = join(argv)
@@ -194,7 +281,6 @@ class Terminal(Recorder):
         self._show("\n" if not output.endswith("\n") else "")
         event["end"] = self._now()
         self.timeline.append(event)
-        self.page.wait_for_timeout(900)
         return output
 
 
