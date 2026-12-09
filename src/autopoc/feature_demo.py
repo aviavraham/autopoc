@@ -20,7 +20,10 @@ from autopoc.capture import _write
 from autopoc.evidence import sanitize_text
 
 CLIP_NAME = "feature-demo.webm"
-MAX_CLIP_BYTES = 8 * 1024 * 1024
+# Five minutes covers several major use cases; Playwright's VP8 stays near 1 Mbit/s.
+MAX_DEMO_SECONDS = 300
+MAX_CLIP_BYTES = 48 * 1024 * 1024
+MAX_CHAPTERS = 6
 START = "<!-- autopoc-feature-demo:start -->"
 END = "<!-- autopoc-feature-demo:end -->"
 DRIVE_URL = re.compile(r"https://drive\.google\.com/file/d/[A-Za-z0-9_-]+/view")
@@ -48,8 +51,8 @@ def tests_passed(state: dict) -> bool:
 def validate_demo_cues(cues: list[dict]) -> None:
     from autopoc.executive_story import MARKUP
 
-    if not isinstance(cues, list) or not 1 <= len(cues) <= 8:
-        raise ValueError("Expected one to eight short demo narration cues")
+    if not isinstance(cues, list) or not 1 <= len(cues) <= 24:
+        raise ValueError("Expected one to twenty-four short demo narration cues")
     previous = -1
     for cue in cues:
         if not isinstance(cue, dict) or set(cue) != {"at", "text"}:
@@ -57,7 +60,7 @@ def validate_demo_cues(cues: list[dict]) -> None:
         start, text = cue["at"], cue["text"]
         if (
             type(start) not in (float, int)
-            or not 0 <= start < 125
+            or not 0 <= start < MAX_DEMO_SECONDS + 5
             or start <= previous
             or not isinstance(text, str)
             or not 1 <= len(text.split()) <= 30
@@ -83,9 +86,58 @@ def short_plain_text(value: object, limit: int) -> bool:
     )
 
 
+def _strategy() -> tuple[list[str], dict[str, str]]:
+    """Return the active strategy's evaluation criteria and official strategy area names."""
+    data = Path(os.environ.get("AUTOPOC_DATA_DIR") or Path(__file__).resolve().parents[2] / "data")
+    active = yaml.safe_load((data / "strategy_config.yaml").read_text())["active_strategy"]
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(active)):
+        raise ValueError("Invalid active strategy name")
+    profile = yaml.safe_load((data / "strategies" / f"{active}.yaml").read_text())
+    baseline = yaml.safe_load((data / "strategy-baseline.yaml").read_text()) or {}
+    criteria = [dimension["name"] for dimension in profile["impact_dimensions"]]
+    areas = {area["category"]: area["official_name"] for area in baseline.get("strategy_areas", [])}
+    return criteria, areas
+
+
+def brief(state: dict) -> dict:
+    """Collect what AutoPoC's evaluation and plan found, as the source for the storyboard."""
+    evaluation = state.get("evaluate") or {}
+    plan = state.get("poc_plan") or {}
+    criteria, areas = _strategy()
+    working = {
+        item.get("scenario_name")
+        for item in (state.get("poc_execute") or {}).get("results") or []
+        if isinstance(item, dict) and item.get("status") == "pass"
+    }
+    return {
+        "audience": "Product managers, CTO office stakeholders and business unit managers",
+        "max_seconds": MAX_DEMO_SECONDS,
+        "max_chapters": MAX_CHAPTERS,
+        "evaluation": {
+            key: evaluation.get(key)
+            for key in ("status", "relationship", "capability_labels", "strengths", "rationale")
+        }
+        | {
+            "strategy_areas": [
+                areas.get(area, area) for area in evaluation.get("strategy_areas") or []
+            ],
+            "evaluation_path": evaluation.get("evaluation_path"),
+        },
+        "criteria": criteria,
+        "poc_type": plan.get("poc_type"),
+        # Features that worked on this deployment; safe to demonstrate live.
+        "working_features": [
+            {key: scenario.get(key) for key in ("name", "description", "expected_behavior")}
+            for scenario in plan.get("scenarios") or []
+            if isinstance(scenario, dict) and scenario.get("name") in working
+        ],
+    }
+
+
 def validate_storyboard(storyboard: object, state: dict) -> dict:
-    """Bind every on-camera use case to a scenario that passed in this execution."""
-    passed = {item.get("scenario_name") for item in state["poc_execute"]["results"]}
+    """Tie every use case on camera to AutoPoC's evaluation of the project."""
+    criteria, _ = _strategy()
+    labels = set((state.get("evaluate") or {}).get("capability_labels") or [])
     if (
         not isinstance(storyboard, dict)
         or set(storyboard) != {"problem", "pitch", "takeaway", "chapters"}
@@ -95,24 +147,32 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     ):
         raise ValueError("Expected a storyboard with a short problem, pitch, takeaway and chapters")
     chapters = storyboard["chapters"]
-    if not isinstance(chapters, list) or not 1 <= len(chapters) <= 4:
-        raise ValueError("Expected one to four storyboard chapters")
+    if not isinstance(chapters, list) or not 1 <= len(chapters) <= MAX_CHAPTERS:
+        raise ValueError(f"Expected one to {MAX_CHAPTERS} storyboard chapters")
     for chapter in chapters:
         if not (
             isinstance(chapter, dict)
-            and set(chapter) == {"id", "title", "capability", "value", "scenario"}
+            and set(chapter) == {"id", "title", "capability", "criterion", "value"}
             and isinstance(chapter["id"], str)
             and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", chapter["id"])
             and short_plain_text(chapter["title"], 60)
             and short_plain_text(chapter["capability"], 40)
             and short_plain_text(chapter["value"], 90)
-            and short_plain_text(chapter["scenario"], 80)
-            and chapter["scenario"] in passed
+            and chapter["criterion"] in criteria
         ):
-            raise ValueError("Each chapter needs a short title, capability, value and passing test")
+            raise ValueError(
+                "Each chapter needs a title, capability, evaluation criterion and value"
+            )
+        # The evaluation step is non-blocking; without its labels, capabilities are free text.
+        if labels and chapter["capability"] not in labels:
+            raise ValueError("Use a capability label from AutoPoC's evaluation")
     if len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Storyboard chapter IDs must be unique")
     return storyboard
+
+
+def criterion_title(name: str) -> str:
+    return name.replace("_", " ").capitalize()
 
 
 def _current_demo(state: dict) -> dict:
@@ -138,12 +198,10 @@ def link_report(path: Path, state: dict) -> None:
     # Chapter text was validated at capture as short plain text without Markdown links.
     shown = "".join(
         f"\n- {chapter['title']}: {chapter['value']}"
-        f" ({chapter['capability']}; test `{chapter['scenario']}`)"
+        f" ({chapter['capability']}; {criterion_title(chapter['criterion'])})"
         for chapter in demo.get("chapters", [])
     )
-    shown = (
-        f"\n\nUse cases shown, each verified by a passing test scenario:\n{shown}" if shown else ""
-    )
+    shown = f"\n\nMajor use cases shown live on OpenShift:\n{shown}" if shown else ""
     if status == "published" and DRIVE_URL.fullmatch(url):
         title = re.sub(r"[\[\]\\\r\n]", " ", sanitize_text(demo["title"]))
         block = f"## Live use-case recording\n\n[{title}]({url}){shown}"
@@ -186,7 +244,7 @@ def _verify_clip(path: Path, limit: int) -> float:
         ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=120,
     )
     return float(info["format"]["duration"])
 
@@ -208,8 +266,8 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
     title = args.title.strip()
     if not 1 <= len(title) <= 140 or sanitize_text(title) != title or "\n" in title:
         raise ValueError("Invalid feature demo title")
-    if not 5 <= args.timeout <= 120:
-        raise ValueError("Feature demo timeout must be between 5 and 120 seconds")
+    if not 5 <= args.timeout <= MAX_DEMO_SECONDS:
+        raise ValueError(f"Feature demo timeout must be between 5 and {MAX_DEMO_SECONDS} seconds")
     if not isinstance(args.storyboard, Path) or args.storyboard.is_symlink():
         raise ValueError("Expected an agent-authored storyboard")
     storyboard = validate_storyboard(json.loads(args.storyboard.read_text()), state)
@@ -231,8 +289,9 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
     directory = Path(tempfile.mkdtemp(prefix="capture-", dir=base))
     path = directory / CLIP_NAME
     story = directory / "story.json"
-    passed = len(state["poc_execute"]["results"])
-    story.write_text(json.dumps({**storyboard, "title": title, "passed": passed}))
+    _, areas = _strategy()
+    strategy = [areas.get(a, a) for a in (state.get("evaluate") or {}).get("strategy_areas") or []]
+    story.write_text(json.dumps({**storyboard, "title": title, "strategy": strategy}))
     demo = {
         "run_id": run_id,
         "execution_id": execution_id,
@@ -308,7 +367,7 @@ def prepare_review(state: dict) -> dict:
         ],
         check=True,
         capture_output=True,
-        timeout=30,
+        timeout=120,
     )
     images = sorted(str(image) for image in sheets.glob("sheet-*.png"))
     if not images:
@@ -363,6 +422,8 @@ def register_feature_demo_commands(subparsers) -> None:
                 result = publish(args.state, state, args.reviewed_sha256)
             elif args.command == "feature-demo-review":
                 result = prepare_review(state)
+            elif args.command == "feature-demo-brief":
+                result = brief(state)
             else:
                 link_report(args.report, state)
                 result = {"report": str(args.report)}
@@ -373,12 +434,13 @@ def register_feature_demo_commands(subparsers) -> None:
     runner.add_argument("--kind", choices=("cli", "ui"), required=True)
     runner.add_argument("--storyboard", type=Path, required=True)
     runner.add_argument("--title", required=True)
-    runner.add_argument("--timeout", type=int, default=120)
+    runner.add_argument("--timeout", type=int, default=MAX_DEMO_SECONDS)
+    briefer = subparsers.add_parser("feature-demo-brief")
     reviewer = subparsers.add_parser("feature-demo-review")
     uploader = subparsers.add_parser("feature-demo-publish")
     uploader.add_argument("--reviewed-sha256", required=True)
     linker = subparsers.add_parser("feature-demo-link")
     linker.add_argument("--report", type=Path, required=True)
-    for parser in (runner, reviewer, uploader, linker):
+    for parser in (runner, briefer, reviewer, uploader, linker):
         parser.add_argument("--state", type=Path, required=True)
         parser.set_defaults(func=command)

@@ -1163,4 +1163,5 @@ tracking update on the same branch. No merge or production activation.
 | Add timed Heart narration and captions to the CLI chapter and standalone MP4 | ✅ Implemented locally |
 | Tell a use-case story: storyboard chapters backed by passing tests, on-screen cards and a measured timeline | ✅ Implemented locally |
 | Frame the demo for product, CTO office and BU decision-makers: problem, business value, takeaway and plain-language step captions | ✅ Implemented locally |
+| Drive the storyboard from AutoPoC's evaluation: brief command, evaluation capability labels and criteria, strategy fit, no test content, five-minute limit | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

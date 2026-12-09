@@ -153,9 +153,9 @@ feature_demo:
   chapters:                   # Storyboard use cases shown on camera, in order
     - id: ""
       title: ""
-      capability: ""
-      value: ""               # Why the use case matters to the business
-      scenario: ""            # A scenario that passed in execution_id
+      capability: ""          # One of evaluate.capability_labels
+      criterion: ""           # Active strategy evaluation criterion it supports
+      value: ""               # What the use case brings to OpenShift or the business
   path: ""                    # Private local WebM; never a report URL
   timeline: ""                # Private measured card and command times (seconds)
   sha256: ""

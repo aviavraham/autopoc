@@ -332,14 +332,14 @@ For a recorded demo, inspect the recording from this execution. Speak to
 product managers, CTO office stakeholders and business unit managers: say what
 the project lets a team do and why each result matters, not which command
 runs. Write one cue for the opening card that states the problem and the
-solution, one cue per chapter card about its business value, and, if room
-remains, a cue for a key verified result. Don't read the on-screen text aloud
+solution, one cue per chapter card about its value to OpenShift or the
+business, and, if room remains, a cue for a key visible result. Don't read the on-screen text aloud
 word for word. Take each start time from the `timeline` returned by
 `feature-demo-review`: the card's `at`, or a `step` event's `at` for a result.
 Never estimate times from frames, since pod startup time varies between
 recordings. Give the independent reviewer the frames, cue text, start times in
 seconds from the clip start, and the exact clip hash. Leave quiet time during
-waits. Use at most eight cues of up to thirty words each.
+waits. Use at most twenty-four cues of up to thirty words each.
 
 Resolve findings and rerun review of the final bytes. Save `review.json` only
 after the actual independent review approves: `schema_version: 3`,

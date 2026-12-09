@@ -93,21 +93,21 @@ STORY = {
     "problem": "Agents need to run code without risking shared systems",
     "pitch": "Run agent commands in isolated OpenShift sandboxes",
     "takeaway": "Agents can act on OpenShift with every task contained",
-    "passed": 2,
+    "strategy": ["Agentic AI"],
     "chapters": [
         {
             "id": "create",
             "title": "Start a sandbox",
-            "capability": "Isolation",
+            "capability": "agent-runtime",
+            "criterion": "platform_leverage",
             "value": "Each task gets a clean environment",
-            "scenario": "feature",
         },
         {
             "id": "run",
             "title": "Run as non-root",
-            "capability": "Least privilege",
+            "capability": "guardrails",
+            "criterion": "strategic_alignment",
             "value": "Mistakes cannot take over the cluster",
-            "scenario": "second",
         },
     ],
 }
@@ -203,20 +203,17 @@ def test_storyboard_cards_frame_the_business_story():
         "AutoPoC live demo",
         "OpenShell sandboxes",
         [f"Challenge: {STORY['problem']}", f"Solution: {STORY['pitch']}"],
-        "2 use cases, each verified by a passing test on OpenShift",
+        "2 major use cases, live on OpenShift · Strategy fit: Agentic AI",
         False,
     ]
     assert first[:3] == [
-        "Use case 1 of 2 · Isolation",
+        "Use case 1 of 2 · agent-runtime",
         "Start a sandbox",
         ["Each task gets a clean environment"],
     ]
-    assert second[3] == "Evidence: automated test second passed on OpenShift"
-    assert outro[2:] == [
-        ["✓ Start a sandbox", "✓ Run as non-root", "All 2 automated test scenarios passed"],
-        STORY["takeaway"],
-        True,
-    ]
+    assert second[3] == "Benefit: Strategic alignment"
+    assert outro[2:] == [["✓ Start a sandbox", "✓ Run as non-root"], STORY["takeaway"], True]
+    assert not any("test" in str(card).lower() for card in page.cards())
 
 
 def storyboard(**changes):
@@ -225,20 +222,22 @@ def storyboard(**changes):
     return {**{key: STORY[key] for key in keys}, "chapters": chapters, **changes}
 
 
-def test_storyboard_accepts_only_passing_scenarios_and_plain_text():
+def test_storyboard_follows_autopoc_evaluation():
     from autopoc.feature_demo import validate_storyboard
 
     state = passing_state()
-    state["poc_execute"]["results"].append({"scenario_name": "second", "status": "pass"})
-    assert validate_storyboard(storyboard(), state)["chapters"][1]["scenario"] == "second"
+    assert validate_storyboard(storyboard(), state)["chapters"][1]["criterion"] == (
+        "strategic_alignment"
+    )
     first = STORY["chapters"][0]
     invalid = [
         storyboard(chapters=[]),
-        storyboard(chapters=storyboard()["chapters"] * 3),
-        storyboard(chapters=[dict(first, scenario="not-run")]),
+        storyboard(chapters=storyboard()["chapters"] * 4),
+        storyboard(chapters=[dict(first, criterion="cheapest")]),
         storyboard(chapters=[dict(first, title="[link](https://x.test)")]),
         storyboard(chapters=[dict(first, value="x" * 91)]),
         storyboard(chapters=[{k: v for k, v in first.items() if k != "value"}]),
+        storyboard(chapters=[dict(first, scenario="feature")]),
         storyboard(chapters=[dict(first, id="Bad ID")]),
         storyboard(chapters=[first, dict(STORY["chapters"][1], id="create")]),
         storyboard(pitch="<script>"),
@@ -248,6 +247,39 @@ def test_storyboard_accepts_only_passing_scenarios_and_plain_text():
     for case in invalid:
         with pytest.raises(ValueError):
             validate_storyboard(case, state)
+    # With evaluation labels, each capability must be one AutoPoC assigned.
+    state["evaluate"] = {"capability_labels": ["agent-runtime", "guardrails"]}
+    validate_storyboard(storyboard(), state)
+    with pytest.raises(ValueError, match="evaluation"):
+        validate_storyboard(storyboard(chapters=[dict(first, capability="Isolation")]), state)
+
+
+def test_brief_collects_the_evaluation_for_the_storyboard():
+    from autopoc.feature_demo import brief
+
+    state = passing_state()
+    state["evaluate"] = {
+        "status": "completed",
+        "strategy_areas": ["agentic-ai", "unknown-area"],
+        "capability_labels": ["agent-runtime"],
+        "strengths": ["Sandboxes map to pods"],
+        "rationale": "Strong agent story",
+        "total_score": 81,
+    }
+    state["poc_plan"] = {
+        "poc_type": "cli-app",
+        "scenarios": [
+            {"name": "feature", "description": "Create a sandbox", "expected_behavior": "Ready"},
+            {"name": "skipped", "description": "Not run", "expected_behavior": ""},
+        ],
+    }
+    result = brief(state)
+    assert result["evaluation"]["strategy_areas"] == ["Agentic AI", "unknown-area"]
+    assert result["evaluation"]["capability_labels"] == ["agent-runtime"]
+    assert "total_score" not in result["evaluation"]
+    assert "platform_leverage" in result["criteria"]
+    assert [f["name"] for f in result["working_features"]] == ["feature"]
+    assert result["max_seconds"] == 300
 
 
 def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
@@ -257,14 +289,15 @@ def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
     from autopoc import feature_demo
 
     state = passing_state()
-    state["poc_execute"]["results"].append({"scenario_name": "second", "status": "pass"})
+    state["evaluate"] = {"strategy_areas": ["agentic-ai"]}
     (tmp_path / "board.json").write_text(json.dumps(storyboard()))
     (tmp_path / "demo.py").write_text("def run(terminal): pass\n")
 
     class Recording:
         def __init__(self, argv, **kwargs):
             _script, clip, kind, story = argv[3:]
-            assert kind == "cli" and json.loads(Path(story).read_text())["passed"] == 2
+            assert kind == "cli"
+            assert json.loads(Path(story).read_text())["strategy"] == ["Agentic AI"]
             Path(clip).write_bytes(b"clip")
             events = [{"event": "chapter", "id": i, "at": 1, "end": 2} for i in ("create", "run")]
             Path(clip).with_name("timeline.json").write_text(json.dumps(events))
@@ -289,7 +322,7 @@ def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
     assert json.loads(Path(demo["timeline"]).read_text())[1]["id"] == "run"
 
 
-def test_report_lists_verified_use_cases(tmp_path):
+def test_report_lists_use_cases_and_benefits(tmp_path):
     state = passing_state()
     state["feature_demo"] = {
         "status": "published",
@@ -303,10 +336,12 @@ def test_report_lists_verified_use_cases(tmp_path):
     report.write_text("# PoC report\n")
     link_report(report, state)
     text = report.read_text()
+    assert "Major use cases shown live on OpenShift" in text
     assert (
-        "- Start a sandbox: Each task gets a clean environment (Isolation; test `feature`)" in text
+        "- Start a sandbox: Each task gets a clean environment (agent-runtime; Platform leverage)"
+        in text
     )
-    assert "- Run as non-root: Mistakes cannot take over the cluster" in text
+    assert "test" not in text.split("Major use cases")[1].lower()
 
 
 @pytest.mark.parametrize("with_voiceover", [False, True])

@@ -57,7 +57,7 @@ Phase 6: Build        -> Build + push images to Quay               [MANDATORY]
 Phase 7: Deploy       -> Generate Kubernetes manifests             [MANDATORY]
 Phase 8: Apply        -> kubectl apply + verify pods               [MANDATORY]
 Phase 9: PoC Execute  -> Write and run test scripts                [MANDATORY]
-After Phase 9: Live Feature Demo -> Record a verified use case after passing OpenShift tests [NON-BLOCKING]
+After Phase 9: Live Feature Demo -> Record the major use cases after passing OpenShift tests [NON-BLOCKING]
 Phase 10: PoC Report  -> Generate markdown report                  [NON-BLOCKING]
 Phase 11: Blog Post   -> Generate developer blog (if tests pass)   [NON-BLOCKING]
 ```
@@ -777,7 +777,7 @@ Test results recorded in state (pass or fail).
 
 Once the original tests pass on OpenShift, and while the tested deployment is
 still available, execute `references/feature-demo.md` in this worker. Write a
-storyboard of one to four use cases backed by passing scenarios, then use the
+storyboard of the major use cases from AutoPoC's evaluation, then use the
 feature scenario and the recorder to exercise either the project's CLI or its
 UI. Wait for the bounded recording and its publication result before
 continuing. On resume, check the current execution's demo state before

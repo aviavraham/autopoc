@@ -2095,6 +2095,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Narrate the recorded CLI workflow using timed, reviewed cues | ✅ Implemented |
 | Structure the demo as use-case chapters backed by passing tests | ✅ Implemented |
 | Frame the demo for business decision-makers | ✅ Implemented |
+| Base the use cases on AutoPoC's evaluation instead of tests | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2127,3 +2128,15 @@ card presents the challenge and solution, and the closing card ends on the
 takeaway. Every action on camera carries a plain-language caption that turns
 green only after the step's own checks pass, and the timeline records each
 step. A local three-chapter capture measured 27.8 seconds.
+
+### ✅ Base the use cases on AutoPoC's evaluation
+
+The video presents major use cases and benefits, not test results. The new
+`feature-demo-brief` command returns the evaluation's strategy areas,
+capability labels, strengths and rationale, the active strategy's criteria and
+the planned features that worked on the deployment. Each chapter must use one
+of the evaluation's capability labels, when it recorded any, and name the
+criterion it supports. The opening card shows the strategy fit and each use
+case card shows its benefit. Recordings may run up to five minutes with six
+chapters, so the clip limit is 48 MiB, sealed inputs allow 64 MiB and demo
+narration allows 24 cues.

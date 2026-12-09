@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 from autopoc.executive_inputs import MAX_BYTES, TOPICS, verify_inputs
-from autopoc.feature_demo import CLIP_NAME, _verify_clip
+from autopoc.feature_demo import CLIP_NAME, MAX_DEMO_SECONDS, _verify_clip
 
 TOPIC_TITLES = dict(
     zip(
@@ -370,7 +370,7 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                             combined,
                         )
                     else:
-                        _verify_clip(data / CLIP_NAME, 125)
+                        _verify_clip(data / CLIP_NAME, MAX_DEMO_SECONDS + 5)
                     joined = private / "with-feature-demo.mp4"
                     stage(
                         feature_demo_command(

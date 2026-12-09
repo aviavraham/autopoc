@@ -14,7 +14,8 @@ from pathlib import Path
 from autopoc.evidence import verify_bundle
 from autopoc.feature_demo import CLIP_NAME, MAX_CLIP_BYTES, validate_demo_cues
 
-MAX_BYTES = 24 * 1024 * 1024
+# Room for a five-minute feature clip beside the evidence and visual archives.
+MAX_BYTES = 64 * 1024 * 1024
 MEMBERS = {"evidence.zip", "narrative.json", "review.json", "scenes.json", "versions.json"}
 TOPICS = ("purpose", "testing_strategy", "test_execution", "platform_suitability")
 CURRENT_TEMPLATE_VERSION = 4

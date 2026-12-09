@@ -17,7 +17,7 @@ from shlex import join
 from typing import TYPE_CHECKING
 
 from autopoc.evidence import sanitize_text
-from autopoc.feature_demo import short_plain_text
+from autopoc.feature_demo import criterion_title, short_plain_text
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -31,7 +31,8 @@ body{background:#0b1220;color:#e5eef8;margin:0;font:22px/1.45 monospace}
 header{display:flex;gap:18px;align-items:center;padding:14px 28px;background:#151f33;
 font:600 20px/1.3 sans-serif}header:empty{display:none}
 #step{color:#9fb3c8}#use{flex:1}
-#tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px}
+#tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px;
+text-transform:uppercase}
 pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px 140px}
 .prompt{color:#7ee787}.command{color:#ffd866}
 </style><header id="bar"></header><pre id="terminal"></pre></html>"""
@@ -58,7 +59,7 @@ _SHOW_CARD = """([kicker, title, lines, footer, prominent]) => {
   add(footer, prominent
     ? {font: '600 32px/1.35 sans-serif', marginTop: '36px', paddingLeft: '20px',
        borderLeft: '6px solid #ee0000'}
-    : {font: '20px/1.4 sans-serif', marginTop: '36px', color: '#8aa0b6'});
+    : {font: '22px/1.4 sans-serif', marginTop: '36px', color: '#a9bccf'});
   (document.body || document.documentElement).append(card);
 }"""
 # A lower-third caption explains each step in plain language and turns green
@@ -120,9 +121,9 @@ class Recorder:
         story = self.story
         count = len(story["chapters"])
         lines = [f"Challenge: {story['problem']}", f"Solution: {story['pitch']}"]
-        footer = (
-            f"{count} use case{'s' * (count > 1)}, each verified by a passing test on OpenShift"
-        )
+        footer = f"{count} major use case{'s' * (count > 1)}, live on OpenShift"
+        if story["strategy"]:
+            footer += " · Strategy fit: " + ", ".join(story["strategy"])
         self._card({"event": "intro"}, "AutoPoC live demo", story["title"], lines, footer, INTRO_MS)
         self.page.evaluate(_HIDE_CARD)
 
@@ -138,7 +139,7 @@ class Recorder:
             f"Use case {self._next} of {len(chapters)} · {chapter['capability']}",
             chapter["title"],
             [chapter["value"]],
-            f"Evidence: automated test {chapter['scenario']} passed on OpenShift",
+            f"Benefit: {criterion_title(chapter['criterion'])}",
             CHAPTER_MS,
         )
         self._entered(chapter)
@@ -172,11 +173,10 @@ class Recorder:
         if self._next != len(chapters):
             raise ValueError("Scenario skipped storyboard chapters")
         lines = [f"✓ {chapter['title']}" for chapter in chapters]
-        lines.append(f"All {self.story['passed']} automated test scenarios passed")
-        # The final card stays on screen so the clip ends on the verified outcome.
+        # The final card stays on screen so the clip ends on the takeaway.
         self._card(
             {"event": "outro"},
-            "Verified on OpenShift",
+            "Shown live on OpenShift",
             self.story["title"],
             lines,
             self.story["takeaway"],

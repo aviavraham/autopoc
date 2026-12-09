@@ -86,11 +86,12 @@ kubectl logs -f pod/autopoc-myproject-xxxxx
 
 ## Live use-case recording
 
-After a passing OpenShift test run, AutoPoC records up to four project use
-cases through its CLI or browser UI, for product managers, CTO office
-stakeholders and business unit managers. On-screen cards frame the problem,
-each use case's business value and the passing test that verifies it, and
-plain-language captions explain every step. The worker reviews the clip and links
+After a passing OpenShift test run, AutoPoC records a video of up to five
+minutes presenting the project's major use cases through its CLI or browser
+UI, for product managers, CTO office stakeholders and business unit managers.
+The use cases, capabilities and benefits come from AutoPoC's evaluation of the
+project. On-screen cards frame the problem, each use case's benefit and the
+strategy fit, and plain-language captions explain every step. The worker reviews the clip and links
 it in the PoC report before teardown. A compatible executive renderer appends
 the clip after the slide video and preserves narration and captions.
 

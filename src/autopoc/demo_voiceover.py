@@ -28,7 +28,7 @@ def soundtrack(
     cues: list[dict], duration: float, engine: SpeechEngine
 ) -> tuple[bytes, list[MeasuredCue]]:
     feature_demo.validate_demo_cues(cues)
-    if not 0 < duration <= 125:
+    if not 0 < duration <= feature_demo.MAX_DEMO_SECONDS + 5:
         raise ValueError("Invalid feature demo duration")
     pcm = bytearray(round(duration * SAMPLE_RATE) * 2)
     measured = []
@@ -58,7 +58,7 @@ def captions(measured: list[MeasuredCue], *, offset: float = 0.0, prefix: str = 
 def generate(clip: Path, review: Path, assets: Path, output: Path) -> None:
     """Write a standalone MP4 plus the PCM and measured cues used to join the slide deck."""
     document = json.loads(review.read_text())
-    duration = feature_demo._verify_clip(clip, 125)
+    duration = feature_demo._verify_clip(clip, feature_demo.MAX_DEMO_SECONDS + 5)
     with clip.open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != document["feature_demo_sha256"]:
             raise ValueError("Narration belongs to a different capture")
