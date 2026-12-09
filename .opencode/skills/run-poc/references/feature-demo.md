@@ -153,6 +153,10 @@ describe the outcome but cannot link an ephemeral file.
 Before publishing the canonical report, call `feature-demo-link` using its
 final staged path. That command adds the verified durable URL or the observed
 demo status. Do not invent a link. Finish report persistence before teardown.
+This first link is the silent recording. When the executive presentation
+includes reviewed demo narration, reconcile later publishes a new report
+revision that also links the narrated version with captions; see
+`executive-narration.md`.
 
 ## First example — OpenShell
 

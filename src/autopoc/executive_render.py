@@ -70,7 +70,8 @@ def _reuse(output: Path, identity: str) -> dict:
         manifest = json.loads(path.read_text())
         if manifest["status"] != "generated_unpublished" or manifest["input_sha256"] != identity:
             raise ValueError("Output directory conflicts with this render")
-        if set(manifest["artifacts"]) != {"source", "deck", "pdf", "video", "summary"}:
+        core = {"source", "deck", "pdf", "video", "summary"}
+        if not core <= set(manifest["artifacts"]) <= core | {"demo"}:
             raise ValueError("Output integrity conflict")
         for member in output.rglob("*"):
             _safe_path(member)
@@ -326,32 +327,49 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
         clip_result = None
         if validated["feature_demo_sha256"]:
             clip_result = {"status": "failed", "sha256": validated["feature_demo_sha256"]}
+            demo_speech = private / "demo-speech"
+            if validated.get("feature_demo_narration"):
+                # The narrated cut is published on its own, so it must not depend
+                # on the slide video rendering or on appending the clip to it.
+                try:
+                    stage(
+                        [
+                            os.environ.get(
+                                "AUTOPOC_SPEECH_PYTHON", "/opt/autopoc/speech-venv/bin/python"
+                            ),
+                            "-m",
+                            "autopoc.demo_voiceover",
+                            "--clip",
+                            str(data / CLIP_NAME),
+                            "--review",
+                            str(data / "review.json"),
+                            "--assets",
+                            str(speech_assets),
+                            "--output",
+                            str(demo_speech),
+                        ],
+                        "feature-demo-speech.log",
+                    )
+                    standalone = output_dir / "feature-demo.mp4"
+                    shutil.copyfile(demo_speech / standalone.name, standalone)
+                    clip_result["voiceover"] = {
+                        "voice": "af_heart",
+                        "cues": len(validated["feature_demo_narration"]),
+                        "path": standalone.name,
+                        "sha256": _sha(standalone.read_bytes()),
+                    }
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    pass  # The slide video and its outputs remain independently useful.
             slides_video = engine_output / "executive-summary.mp4"
-            if slides_video.is_file():
+            narration_ready = clip_result.get("voiceover") or not validated.get(
+                "feature_demo_narration"
+            )
+            if slides_video.is_file() and narration_ready:
                 try:
                     voice_tracks = None
-                    demo_speech = private / "demo-speech"
-                    if validated.get("feature_demo_narration"):
+                    if clip_result.get("voiceover"):
                         from autopoc.demo_voiceover import captions
 
-                        stage(
-                            [
-                                os.environ.get(
-                                    "AUTOPOC_SPEECH_PYTHON", "/opt/autopoc/speech-venv/bin/python"
-                                ),
-                                "-m",
-                                "autopoc.demo_voiceover",
-                                "--clip",
-                                str(data / CLIP_NAME),
-                                "--review",
-                                str(data / "review.json"),
-                                "--assets",
-                                str(speech_assets),
-                                "--output",
-                                str(demo_speech),
-                            ],
-                            "feature-demo-speech.log",
-                        )
                         timing = json.loads((demo_speech / "timing.json").read_text())
                         slide_end = json.loads((speech / "timeline.json").read_text())[
                             "duration_seconds"
@@ -382,15 +400,6 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                         ["ffmpeg", "-v", "error", "-xerror", "-i", str(joined), "-f", "null", "-"],
                         "feature-demo-validation.log",
                     )
-                    if voice_tracks:
-                        standalone = output_dir / "feature-demo.mp4"
-                        shutil.copyfile(demo_speech / standalone.name, standalone)
-                        clip_result["voiceover"] = {
-                            "voice": "af_heart",
-                            "cues": len(validated["feature_demo_narration"]),
-                            "path": standalone.name,
-                            "sha256": _sha(standalone.read_bytes()),
-                        }
                     joined.replace(slides_video)
                     clip_result["status"] = "appended"
                 except (OSError, ValueError, subprocess.SubprocessError, KeyError):
@@ -558,6 +567,13 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                 artifact(key, path.name, path.read_bytes())
             else:
                 manifest["artifacts"][key] = {"status": "failed"}
+        if validated.get("feature_demo_narration"):
+            # Reviewed demo narration makes the standalone narrated cut an expected output.
+            standalone = output_dir / "feature-demo.mp4"
+            if clip_result and clip_result.get("voiceover") and standalone.is_file():
+                artifact("demo", standalone.name, standalone.read_bytes())
+            else:
+                manifest["artifacts"]["demo"] = {"status": "failed"}
         narrative = validated["narrative"]
         summary = [
             f"# {narrative['project_name']} executive summary",

@@ -586,3 +586,107 @@ def test_schema3_recovery_source_keeps_assets_when_preparation_cannot_start(tmp_
         image = source.read("public/visuals/image0.png")
         assert hashlib.sha256(image).hexdigest() == verified["visuals"]["assets"][0]["sha256"]
         assert source.read("render-inputs.zip") == package.read_bytes()
+
+
+def test_resume_accepts_only_the_optional_narrated_demo(tmp_path, engine):
+    package = sealed(tmp_path)
+    output = tmp_path / "output"
+    executive_render.render_executive(package, output)
+    path = output / "presentation-manifest.json"
+    manifest = json.loads(path.read_text())
+    (output / "feature-demo.mp4").write_bytes(b"narrated demo")
+    manifest["artifacts"]["demo"] = {
+        "status": "generated_unpublished",
+        "path": "feature-demo.mp4",
+        "sha256": hashlib.sha256(b"narrated demo").hexdigest(),
+        "size": len(b"narrated demo"),
+    }
+    path.write_text(json.dumps(manifest))
+    assert executive_render.render_executive(package, output)["artifacts"]["demo"]["size"] == 13
+    manifest["artifacts"]["extra"] = manifest["artifacts"]["demo"]
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="conflict|integrity"):
+        executive_render.render_executive(package, output)
+
+
+@pytest.mark.parametrize("failure", [None, "voiceover", "slides"])
+def test_narrated_demo_is_an_output_independent_of_the_slide_video(tmp_path, monkeypatch, failure):
+    from tests.executive_fixtures import v3_documents
+
+    run = tmp_path / "run"
+    run.mkdir()
+    evidence, narrative, scenes, review = v3_documents(run)
+    clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
+    approved = json.loads(review.read_text())
+    approved["feature_demo_sha256"] = hashlib.sha256(clip.read_bytes()).hexdigest()
+    approved["feature_demo_narration"] = [{"at": 0.5, "text": "Each task gets a sandbox."}]
+    review.write_text(json.dumps(approved))
+    package = seal_inputs(
+        evidence,
+        narrative,
+        review,
+        run / "sealed",
+        scenes_path=scenes,
+        renderer_image="quay.io/org/renderer@sha256:" + "b" * 64,
+        feature_demo_path=clip,
+    )
+    root = tmp_path / "renderer"
+    root.mkdir()
+    (root / "render.mjs").write_text("trusted runtime")
+    monkeypatch.setenv("AUTOPOC_RENDERER_ROOT", str(root))
+    monkeypatch.setenv("AUTOPOC_SPEECH_PYTHON", "/trusted/speech-python")
+    monkeypatch.setenv("AUTOPOC_SPEECH_ASSETS", str(tmp_path / "assets"))
+    monkeypatch.setattr(executive_render, "_verify_clip", lambda path, limit: 1.0)
+    calls = []
+
+    def fake(command, **kwargs):
+        if command[0] == "node":
+            stage = command[command.index("--stage") + 1]
+            output = Path(command[3])
+            if stage == "prepare":
+                (output / "source/dist").mkdir(parents=True)
+                (output / "source/dist/index.html").write_text("deck")
+                (output / "executive-summary.pdf").write_bytes(b"%PDF")
+                artifacts = {"deck": {"status": "validated"}, "pdf": {"status": "validated"}}
+                (output / "presentation-manifest.json").write_text(
+                    json.dumps({"artifacts": artifacts})
+                )
+            elif failure == "slides":
+                raise subprocess.CalledProcessError(1, command)
+            else:
+                (output / "executive-summary.mp4").write_bytes(b"slides")
+                (output / "padded-narration.wav").write_bytes(b"PCM")
+                manifest = json.loads((output / "presentation-manifest.json").read_text())
+                manifest["artifacts"]["video"] = {"status": "validated"}
+                (output / "presentation-manifest.json").write_text(json.dumps(manifest))
+        elif command[2] == "autopoc.executive_speech":
+            speech = Path(command[command.index("--output-dir") + 1])
+            (speech / "narration").mkdir(parents=True)
+            (speech / "timeline.json").write_text(json.dumps({"duration_seconds": 30}))
+            (speech / "captions.vtt").write_text("WEBVTT\n")
+        elif command[2] == "autopoc.demo_voiceover":
+            calls.append("voiceover")
+            if failure == "voiceover":
+                raise subprocess.TimeoutExpired(command, 1)
+            demo = Path(command[command.index("--output") + 1])
+            demo.mkdir()
+            (demo / "feature-demo.mp4").write_bytes(b"narrated demo")
+            (demo / "narration.wav").write_bytes(b"PCM")
+            (demo / "timing.json").write_text(json.dumps([[0.5, 1.5, "Each task gets a sandbox."]]))
+        elif command[0] == "ffmpeg":
+            calls.append("join" if "-filter_complex" in command else "validate")
+            if "-filter_complex" in command:
+                Path(command[-1]).write_bytes(b"slides and demo")
+
+    monkeypatch.setattr(executive_render, "_run_renderer", fake)
+    result = executive_render.render_executive(package, tmp_path / "output")
+    demo = result["artifacts"]["demo"]
+    if failure == "voiceover":
+        # Never append a silent clip when reviewed narration was expected.
+        assert demo == {"status": "failed"} and "join" not in calls
+        assert result["artifacts"]["video"]["status"] == "generated_unpublished"
+    else:
+        assert demo["status"] == "generated_unpublished"
+        assert (tmp_path / "output/feature-demo.mp4").read_bytes() == b"narrated demo"
+        assert result["feature_demo"]["voiceover"]["sha256"] == demo["sha256"]
+        assert result["feature_demo"]["status"] == ("failed" if failure else "appended")

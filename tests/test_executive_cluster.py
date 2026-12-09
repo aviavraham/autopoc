@@ -7,7 +7,7 @@ import shutil
 import pytest
 
 from autopoc.executive_cluster import load_checkpoint, prepare_publication, recover_inputs
-from autopoc.executive_inputs import seal_inputs
+from autopoc.executive_inputs import seal_inputs, verify_inputs
 from tests.test_artifacts import repository as artifact_repository
 from tests.test_executive_inputs import inputs
 
@@ -457,7 +457,7 @@ def test_narrated_policy_is_durable_before_upload_and_survives_late_completion(
             (output / "executive-summary.md").write_text("Reviewed executive summary")
             manifest = {"run_id": "run-1", "status": "generated_unpublished", "artifacts": {}}
             for kind, name in cluster.ARTIFACTS.items():
-                if kind != "manifest":
+                if kind in cp["slots"] and kind != "manifest":
                     raw = (output / name).read_bytes()
                     manifest["artifacts"][kind] = {
                         "status": "generated_unpublished",
@@ -777,3 +777,95 @@ def test_clip_bearing_render_inputs_stay_out_of_git(repository, tmp_path):
         recover_inputs(source, "run-1", tmp_path / "recovered", drive).read_bytes()
         == sealed.read_bytes()
     )
+
+
+def test_narrated_demo_is_published_and_linked_only_when_reviewed(
+    repository, tmp_path, monkeypatch
+):
+    import argparse
+    from pathlib import Path
+
+    from autopoc import executive_cluster as cluster
+    from tests.executive_fixtures import v3_documents
+
+    source, _ = repository
+    run = tmp_path / "run"
+    run.mkdir()
+    evidence, narrative, scenes, review = v3_documents(run)
+    clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
+    approved = json.loads(review.read_text())
+    approved["feature_demo_sha256"] = hashlib.sha256(clip.read_bytes()).hexdigest()
+    approved["feature_demo_narration"] = [{"at": 0.5, "text": "Each task runs in its own sandbox."}]
+    review.write_text(json.dumps(approved))
+    sealed = seal_inputs(
+        evidence,
+        narrative,
+        review,
+        run / "sealed",
+        scenes_path=scenes,
+        renderer_image="quay.io/org/renderer@sha256:" + "b" * 64,
+        feature_demo_path=clip,
+    )
+    drive = Drive()
+    checkpoint = prepare_publication(source, sealed, "folder", drive)
+    assert "demo" in checkpoint["slots"]
+    # Inputs without reviewed demo narration never wait for a narrated cut.
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert "demo" not in cluster._kinds(verify_inputs(package(plain)))
+
+    def render(inputs, output, **kwargs):
+        output.mkdir(parents=True)
+        manifest = {"run_id": "run-1", "status": "generated_unpublished", "artifacts": {}}
+        for kind, name in cluster.ARTIFACTS.items():
+            if kind != "manifest":
+                (output / name).write_bytes(kind.encode())
+                manifest["artifacts"][kind] = {
+                    "status": "generated_unpublished",
+                    "path": name,
+                    "sha256": hashlib.sha256(kind.encode()).hexdigest(),
+                    "size": len(kind),
+                }
+        return manifest
+
+    monkeypatch.setattr("autopoc.executive_render.render_executive", render)
+    args = argparse.Namespace(
+        input_id=checkpoint["input_id"],
+        input_sha256=checkpoint["input_sha256"],
+        recovery_id=checkpoint["recovery_id"],
+        recovery_sha256=checkpoint["recovery_sha256"],
+        output_dir=tmp_path / "renderer" / "output",
+    )
+    published = cluster.render_remote(args, drive=drive)
+    assert published["status"] == "outputs_published"
+    demo_link = published["artifacts"]["demo"]["web_view_link"]
+    summary = drive.files[checkpoint["slots"]["summary"]["file_id"]].decode()
+    assert f"- [Demo]({demo_link})" in summary
+
+    reports = []
+    original = cluster.publish_artifacts
+
+    def capture_report(repo, run_id, kind, files, **kwargs):
+        if kind == "report":
+            reports.append(files["poc-report.md"].read_text())
+        return original(repo, run_id, kind, files, **kwargs)
+
+    monkeypatch.setattr(cluster, "publish_artifacts", capture_report)
+    reconciled = cluster.reconcile_outputs(source, "run-1", None, drive)
+    assert reconciled["status"] == "complete"
+    assert f"- [Narrated use-case video]({demo_link})" in reports[-1]
+
+
+def test_linked_report_adds_narrated_cut_to_live_recording_section():
+    from autopoc.executive_cluster import _linked_report
+    from autopoc.feature_demo import END, START
+
+    canonical = f"# Report\n\n{START}\n## Live use-case recording\n\n[Demo](https://drive.google.com/file/d/raw/view)\n{END}\n"
+    link = "https://drive.google.com/file/d/narrated/view"
+    artifacts = {"demo": {"web_view_link": link}}
+    once = _linked_report(canonical, artifacts, "complete", narrated=True)
+    twice = _linked_report(once, artifacts, "complete", narrated=True)
+    assert once == twice
+    block = once.split(START)[1].split(END)[0]
+    assert block.rstrip().endswith(f"[Watch the narrated version with captions]({link})")
+    assert "file/d/raw/view" in block

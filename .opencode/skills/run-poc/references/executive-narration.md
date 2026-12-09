@@ -373,13 +373,18 @@ timed demo narration. Put the approved cues in the same review as
 `feature_demo_narration`, an array of objects such as `{"at": 0.25, "text":
 "Agents can now run code safely, each task in its own sandbox."}`. Keep them in
 increasing time order. The offline renderer adds the Heart voice and English
-captions to the final chapter and writes a standalone `feature-demo.mp4` in its
-output directory. If a line runs into the next cue or past the end, shorten it
-and review the new wording before sealing again. Leave the option and hash out
-when the clip is unavailable or its combined size exceeds the sealed input
-limit. The standalone report link stays available. The renderer preserves the
-slide narration and captions, and keeps a valid slide video if appending the
-clip fails.
+captions to the final chapter. It also produces a standalone narrated
+`feature-demo.mp4`, even when the slide video fails, and publishes it to the
+configured Drive folder with the other executive outputs. Reconcile then adds a
+"Narrated use-case video" link to the report's executive links and a "Watch the
+narrated version with captions" link to its live recording section. If the
+narration fails, the renderer withholds the clip from the slide video and
+records the narrated cut as failed. If a line runs into the next cue or past the
+end, shorten it and review the new wording before sealing again. Leave the
+option and hash out when the clip is unavailable or its combined size exceeds
+the sealed input limit. The report's link to the silent recording stays
+available. The renderer preserves the slide narration and captions, and keeps a
+valid slide video if appending the clip fails.
 
 Compute the four review identities from the exact final files, after actual
 independent approval, and insert them into that review result:

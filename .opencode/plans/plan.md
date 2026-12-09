@@ -1164,4 +1164,5 @@ tracking update on the same branch. No merge or production activation.
 | Tell a use-case story: storyboard chapters backed by passing tests, on-screen cards and a measured timeline | ✅ Implemented locally |
 | Frame the demo for product, CTO office and BU decision-makers: problem, business value, takeaway and plain-language step captions | ✅ Implemented locally |
 | Drive the storyboard from AutoPoC's evaluation: brief command, evaluation capability labels and criteria, strategy fit, no test content, five-minute limit | ✅ Implemented locally |
+| Publish the narrated use-case video to Drive and link it in the report | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

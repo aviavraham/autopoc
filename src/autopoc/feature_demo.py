@@ -171,6 +171,19 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     return storyboard
 
 
+NARRATED = "Watch the narrated version with captions"
+
+
+def add_narrated_link(report: str, url: str) -> str:
+    """Point readers of the live recording section to the renderer's narrated cut."""
+    if not DRIVE_URL.fullmatch(url) or report.count(START) != 1 or report.count(END) != 1:
+        return report
+    head, rest = report.split(START)
+    block, tail = rest.split(END)
+    block = re.sub(rf"\n*\[{NARRATED}\]\([^)]*\)\n?", "\n", block).rstrip()
+    return f"{head}{START}{block}\n\n[{NARRATED}]({url})\n{END}{tail}"
+
+
 def criterion_title(name: str) -> str:
     return name.replace("_", " ").capitalize()
 

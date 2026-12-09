@@ -21,15 +21,23 @@ from pathlib import Path
 from autopoc.artifacts import _git, _identifier, publish_artifacts
 from autopoc.executive_inputs import MAX_BYTES, verify_inputs
 from autopoc.executive_policy import artifact_limit, render_policy, saved_policy
+from autopoc.feature_demo import add_narrated_link
 
 ARTIFACTS = {
     "source": "executable-source.zip",
     "deck": "static-site.zip",
     "pdf": "executive-summary.pdf",
     "video": "executive-summary.mp4",
+    # Published before the summary so the summary can link it.
+    "demo": "feature-demo.mp4",
     "summary": "executive-summary.md",
     "manifest": "presentation-manifest.json",
 }
+
+
+def _kinds(validated: dict) -> list[str]:
+    """Only inputs with reviewed demo narration produce the narrated use-case video."""
+    return [kind for kind in ARTIFACTS if kind != "demo" or validated.get("feature_demo_narration")]
 
 
 def _sha(raw: bytes) -> str:
@@ -192,7 +200,7 @@ def prepare_publication(
                     name: drive.allocate_file_id()
                     for name in ("file_id", "intent_id", "receipt_id")
                 }
-                for kind in ARTIFACTS
+                for kind in _kinds(validated)
             },
         }
         # The checkpoint is the durable upload intent, including content hash.
@@ -546,7 +554,8 @@ def render_remote(args, *, drive=None) -> dict:
             return receipt
 
         for kind, name in ARTIFACTS.items():
-            if kind == "manifest":
+            # Checkpoints saved before the demo kind existed have no demo slot.
+            if kind == "manifest" or kind not in checkpoint["slots"]:
                 continue
             metadata = manifest["artifacts"].get(kind, {})
             if metadata.get("status") != "generated_unpublished":
@@ -568,7 +577,8 @@ def render_remote(args, *, drive=None) -> dict:
                 manifest["artifacts"][kind] = published[kind]
             except (OSError, ValueError, RuntimeError):
                 manifest["artifacts"][kind] = {"status": "publication_failed"}
-        manifest["status"] = "outputs_published" if len(published) == 5 else "partial"
+        complete = len(published) == len(checkpoint["slots"]) - 1
+        manifest["status"] = "outputs_published" if complete else "partial"
         _json(output / ARTIFACTS["manifest"], manifest)
         publish("manifest", output / ARTIFACTS["manifest"])
         return manifest
@@ -582,6 +592,7 @@ def _linked_report(canonical: str, artifacts: dict, status: str, *, narrated: bo
         "source": "Editable Slidev source",
         "pdf": "Executive PDF",
         "video": "Narrated executive video" if narrated else "Silent executive video",
+        "demo": "Narrated use-case video",
         "summary": "Executive summary",
         "manifest": "Artifact manifest",
     }
@@ -591,6 +602,8 @@ def _linked_report(canonical: str, artifacts: dict, status: str, *, narrated: bo
         links.append("- Video unavailable; available presentation outputs are retained.")
     links.extend(["", end])
     block = "\n".join(links)
+    if "demo" in artifacts:
+        canonical = add_narrated_link(canonical, artifacts["demo"]["web_view_link"])
     if start in canonical or end in canonical:
         if canonical.count(start) != 1 or canonical.count(end) != 1:
             raise ValueError("Ambiguous generated report links")
@@ -624,6 +637,8 @@ def reconcile_outputs(repo: Path, run_id: str, state_path: Path | None, drive) -
                 raise ValueError("Recovery checkpoint disappeared")
             checkpoint = recovered_checkpoint
         for kind, filename in ARTIFACTS.items():
+            if kind not in checkpoint["slots"]:
+                continue
             value = drive.read_json(checkpoint["slots"][kind]["receipt_id"])
             if value is None:
                 intent = drive.read_json(checkpoint["slots"][kind]["intent_id"])
@@ -651,7 +666,7 @@ def reconcile_outputs(repo: Path, run_id: str, state_path: Path | None, drive) -
             receipt = _receipt(checkpoint, kind, value)
             _download_output(drive, checkpoint, kind, receipt, temporary / filename)
             artifacts[kind] = receipt
-        if checkpoint.get("launch") and len(artifacts) != len(ARTIFACTS):
+        if checkpoint.get("launch") and len(artifacts) != len(checkpoint["slots"]):
             checkpoint["artifacts"] = artifacts
             _persist(repo, checkpoint)
             launch = checkpoint["launch"]
@@ -681,7 +696,7 @@ def reconcile_outputs(repo: Path, run_id: str, state_path: Path | None, drive) -
             elif observed.get("status", {}).get("succeeded"):
                 job["status"] = "completed"
         checkpoint["artifacts"] = artifacts
-        final_status = "complete" if len(artifacts) == len(ARTIFACTS) else "partial"
+        final_status = "complete" if len(artifacts) == len(checkpoint["slots"]) else "partial"
         if artifacts:
             checkpoint["status"] = "outputs_published" if final_status == "complete" else "partial"
         elif job and job.get("status") in ("completed", "failed"):

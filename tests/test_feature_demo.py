@@ -545,3 +545,15 @@ def test_invalid_reviewed_demo_cues(cues):
 
     with pytest.raises(ValueError):
         validate_demo_cues(cues)
+
+
+def test_narrated_link_needs_a_drive_url_and_one_recording_section():
+    from autopoc.feature_demo import END, START, add_narrated_link
+
+    link = "https://drive.google.com/file/d/narrated/view"
+    assert add_narrated_link("# Report\n", link) == "# Report\n"
+    report = f"# Report\n\n{START}\n## Live use-case recording\n{END}\n"
+    assert add_narrated_link(report, "https://evil.test/file/d/x/view") == report
+    assert add_narrated_link(report * 2, link) == report * 2
+    linked = add_narrated_link(report, link)
+    assert linked.count(link) == 1 and add_narrated_link(linked, link) == linked

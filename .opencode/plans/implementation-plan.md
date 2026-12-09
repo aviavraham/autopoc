@@ -2096,6 +2096,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Structure the demo as use-case chapters backed by passing tests | ✅ Implemented |
 | Frame the demo for business decision-makers | ✅ Implemented |
 | Base the use cases on AutoPoC's evaluation instead of tests | ✅ Implemented |
+| Publish the narrated use-case video and link it in the report | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2140,3 +2141,15 @@ criterion it supports. The opening card shows the strategy fit and each use
 case card shows its benefit. Recordings may run up to five minutes with six
 chapters, so the clip limit is 48 MiB, sealed inputs allow 64 MiB and demo
 narration allows 24 cues.
+
+### ✅ Publish the narrated use-case video
+
+The renderer produces the standalone narrated `feature-demo.mp4` right after
+demo speech, independently of the slide video and of appending the clip, and
+registers it as the optional `demo` output. Publication checkpoints allocate a
+`demo` slot only for inputs with reviewed demo narration, so other renders and
+existing checkpoints still complete with their original outputs. The demo is
+published before the executive summary, which links it. Reconcile adds a
+"Narrated use-case video" executive link and a "Watch the narrated version with
+captions" link inside the report's live recording section. If narration fails,
+the clip is not appended silently and the demo output is recorded as failed.
