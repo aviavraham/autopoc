@@ -2153,3 +2153,12 @@ published before the executive summary, which links it. Reconcile adds a
 "Narrated use-case video" executive link and a "Watch the narrated version with
 captions" link inside the report's live recording section. If narration fails,
 the clip is not appended silently and the demo output is recorded as failed.
+
+### ✅ Publish with a personal Google account
+
+Service accounts own no Drive storage, so they cannot upload into a personal
+My Drive. `AUTOPOC_SHEET_CREDENTIALS` now also accepts an authorized-user token
+for Drive and Docs uploads; the token keeps the scopes the user granted.
+`scripts/google-user-token.py` signs in with the user's own desktop OAuth client,
+requests only Docs and app-created Drive files, writes the token with mode 600
+and creates the destination folder with the same token.

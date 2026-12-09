@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -124,7 +125,7 @@ class TestGoogleDriveService:
     """Tests for GoogleDriveService."""
 
     @patch("autopoc.tools.google_drive_tools.build")
-    @patch("autopoc.tools.google_drive_tools.service_account.Credentials.from_service_account_file")
+    @patch("autopoc.tools.google_drive_tools.load_google_credentials")
     def test_service_initialization(self, mock_creds, mock_build):
         """Test lazy service initialization."""
         service = GoogleDriveService("/fake/path")
@@ -136,7 +137,7 @@ class TestGoogleDriveService:
         mock_build.assert_called_once_with("drive", "v3", credentials=mock_creds.return_value)
 
     @patch("autopoc.tools.google_drive_tools.build")
-    @patch("autopoc.tools.google_drive_tools.service_account.Credentials.from_service_account_file")
+    @patch("autopoc.tools.google_drive_tools.load_google_credentials")
     def test_service_cached(self, mock_creds, mock_build):
         """Test that service is initialized only once."""
         service = GoogleDriveService("/fake/path")
@@ -268,3 +269,38 @@ def test_existing_download_must_still_obey_format_size_bound(tmp_path):
     service = GoogleDriveService("unused")
     with pytest.raises(ValueError, match="size"):
         service.download_file("id", destination, hashlib.sha256(data).hexdigest(), max_bytes=4)
+
+
+def test_personal_account_token_uses_user_credentials(tmp_path):
+    from google.oauth2.credentials import Credentials as UserCredentials
+
+    from autopoc.tools.google_drive_tools import load_google_credentials
+
+    token = tmp_path / "token.json"
+    token.write_text(
+        json.dumps(
+            {
+                "type": "authorized_user",
+                "client_id": "id",
+                "client_secret": "secret",
+                "refresh_token": "refresh",
+                "scopes": ["https://www.googleapis.com/auth/drive.file"],
+            }
+        )
+    )
+    credentials = load_google_credentials(str(token), ["ignored"])
+    assert isinstance(credentials, UserCredentials)
+    assert credentials.refresh_token == "refresh"
+    assert credentials.scopes == ["https://www.googleapis.com/auth/drive.file"]
+
+
+def test_service_account_key_keeps_requested_scopes(tmp_path):
+    from autopoc.tools.google_drive_tools import load_google_credentials
+
+    key = tmp_path / "sa.json"
+    key.write_text('{"type": "service_account"}')
+    with patch(
+        "autopoc.tools.google_drive_tools.service_account.Credentials.from_service_account_file"
+    ) as from_file:
+        assert load_google_credentials(str(key), ["scope"]) is from_file.return_value
+    from_file.assert_called_once_with(str(key), scopes=["scope"])

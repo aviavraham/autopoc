@@ -3,9 +3,9 @@
 Uploads binary files (videos, images, etc.) to Google Drive using the
 Google Drive API v3 with resumable upload support.
 
-Uses the same service account credentials as the Google Docs upload tool.
-No additional OAuth scopes are required — the existing `drive.file` scope
-covers binary file uploads.
+Uses the same credentials as the Google Docs upload tool: a service account
+key, or an authorized-user token for a personal Google account. The
+`drive.file` scope covers binary file uploads.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import tempfile
 from pathlib import Path
 
 from google.auth.credentials import Credentials
+from google.oauth2 import credentials as user_credentials
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -43,6 +44,17 @@ DRIVE_SCOPES = [
 ]
 
 
+def load_google_credentials(path: str, scopes: list[str]) -> Credentials:
+    """Load a service account key or a personal account's authorized-user token.
+
+    Service accounts own no Drive storage, so a personal account uploads with
+    its own token. That token keeps the scopes the user granted.
+    """
+    if json.loads(Path(path).read_text()).get("type") == "authorized_user":
+        return user_credentials.Credentials.from_authorized_user_file(path)
+    return service_account.Credentials.from_service_account_file(path, scopes=scopes)
+
+
 class GoogleDriveService:
     """Service for uploading files to Google Drive."""
 
@@ -57,10 +69,7 @@ class GoogleDriveService:
         if self._service is None:
             credentials = self._credentials
             if credentials is None:
-                credentials = service_account.Credentials.from_service_account_file(
-                    self.credentials_path,
-                    scopes=DRIVE_SCOPES,
-                )
+                credentials = load_google_credentials(self.credentials_path, DRIVE_SCOPES)
             self._service = build("drive", "v3", credentials=credentials)
             logger.debug("Google Drive service initialized")
         return self._service

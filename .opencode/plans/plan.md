@@ -1165,4 +1165,5 @@ tracking update on the same branch. No merge or production activation.
 | Frame the demo for product, CTO office and BU decision-makers: problem, business value, takeaway and plain-language step captions | ✅ Implemented locally |
 | Drive the storyboard from AutoPoC's evaluation: brief command, evaluation capability labels and criteria, strategy fit, no test content, five-minute limit | ✅ Implemented locally |
 | Publish the narrated use-case video to Drive and link it in the report | ✅ Implemented locally |
+| Publish to a personal Google account through an authorized-user token | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

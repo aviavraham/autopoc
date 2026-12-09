@@ -34,7 +34,7 @@ cp .env.example .env
 | `MAX_BUILD_RETRIES` | No | Build retry limit (default: `3`) |
 | `MAX_DEPLOY_RETRIES` | No | Deploy/apply retry limit (default: `2`) |
 | `MAX_CONTAINER_FIX_RETRIES` | No | Container fix escalation limit (default: `2`) |
-| `AUTOPOC_SHEET_CREDENTIALS` | For run-sheet | Path to Google service account credentials JSON |
+| `AUTOPOC_SHEET_CREDENTIALS` | For run-sheet | Path to Google service account credentials JSON, or a personal account token (see `docs/google-docs-setup.md`) |
 | `AUTOPOC_SHEET_ID` | For run-sheet | Google Sheet ID containing candidate projects |
 | `AUTOPOC_PROJECT_NAME` | No | Env var fallback for `--name` |
 | `AUTOPOC_REPO_URL` | No | Env var fallback for `--repo` |
