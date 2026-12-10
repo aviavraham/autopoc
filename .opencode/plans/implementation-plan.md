@@ -2162,3 +2162,23 @@ for Drive and Docs uploads; the token keeps the scopes the user granted.
 `scripts/google-user-token.py` signs in with the user's own desktop OAuth client,
 requests only Docs and app-created Drive files, writes the token with mode 600
 and creates the destination folder with the same token.
+
+### ✅ Narrate the demo right after review
+
+The first OpenShell end-to-end run on 9 December 2026 recorded and published
+the silent demo, then stopped at Phase 10: the fork was public, the skill said
+to keep Drive links private, and the unattended agent ended with a question.
+The narrated cut, made only by the executive renderer, was never produced.
+
+- `feature-demo-narrate` voices the reviewed clip with the offline Heart
+  stack at the reviewed cue times and publishes the narrated MP4 to the same
+  Drive folder. A reserved Drive ID resumes the upload of the exact generated
+  bytes. Cues that run into each other fail with a reason to shorten them; the
+  silent recording stays published.
+- The worker image carries the renderer's pinned Kokoro stack outside the
+  skill repository.
+- `feature-demo-link` adds the narrated link when it was published.
+- The skill allows access-controlled Drive URLs, IDs and hashes in public
+  repositories and never changes Drive sharing.
+- The skill states the run is unattended: record a blocker, skip only what
+  depends on it and continue, including the blog.

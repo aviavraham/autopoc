@@ -134,7 +134,7 @@ publishing. Check that the captions and cards read well to a non-technical
 viewer. The review result also returns `timeline`: the measured start and end
 of each card (`intro`, `chapter` with its `id`, `outro`), each captioned
 `step` and each CLI `command`, in seconds from the clip start. Use these times to inspect frames
-at chapter boundaries and to place narration cues for `executive-narration.md`.
+at chapter boundaries and to place the narration cues below.
 If the clip is unsuitable or review is unavailable, keep it
 private and report that publication was withheld. On success, pass the
 SHA-256 from the review command for the exact inspected clip:
@@ -146,17 +146,47 @@ timeout 90s python -m autopoc.cli_tools feature-demo-publish \\
 
 The clip goes only to the authorized artifact folder configured through
 `AUTOPOC_EXECUTIVE_FOLDER_ID` or `GOOGLE_DOCS_FOLDER_ID` with
-`AUTOPOC_SHEET_CREDENTIALS`. Keep the returned Drive URL private to the
-report's configured audience. If publication is unavailable, the report can
-describe the outcome but cannot link an ephemeral file.
+`AUTOPOC_SHEET_CREDENTIALS`. Never change its Drive sharing. Only people the
+folder owner granted access can open the returned URL, so it may appear in a
+report published to a public repository. If publication is unavailable, the
+report can describe the outcome but cannot link an ephemeral file.
+
+## Narrate the reviewed clip
+
+Right after publishing, give the same reviewed clip a voice-over. Write a
+private `narration.json` outside the source checkout: an array of cues such as
+`{"at": 0.25, "text": "Agents can now run code safely, each task in its own
+sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
+
+- Speak to the same audience as the cards: what each use case lets a team do
+  and why it matters to OpenShift or the business. Don't read commands aloud
+  or repeat the captions word for word.
+- Start each cue at a `timeline` time where its subject is on screen: the
+  opening card, each chapter card, the steps and the closing card. Use the
+  long waits for a command to explain its value.
+- A cue must finish before the next one starts and before the clip ends. Heart
+  speaks about 2.5 words per second, so a 10-word cue needs about 4 seconds.
+- Claim only what the evaluation and the live run support.
+
+```bash
+timeout 900s python -m autopoc.cli_tools feature-demo-narrate \\
+  --state "$WORK_DIR/poc-state.yaml" --reviewed-sha256 "$REVIEWED_SHA256" \\
+  --cues "$DEMO_NARRATION"
+```
+
+The command adds the offline Heart voice and English captions, saves the
+narrated MP4 next to the clip and publishes it to the same Drive folder. If it
+returns `failed` with a reason to shorten or move cues, fix the cues and run it
+again; the silent recording stays published either way. Keep the same cues for
+the executive presentation's final chapter; see `executive-narration.md`.
+
+## Link the report
 
 Before publishing the canonical report, call `feature-demo-link` using its
-final staged path. That command adds the verified durable URL or the observed
-demo status. Do not invent a link. Finish report persistence before teardown.
-This first link is the silent recording. When the executive presentation
-includes reviewed demo narration, reconcile later publishes a new report
-revision that also links the narrated version with captions; see
-`executive-narration.md`.
+final staged path. That command adds the verified durable URL of the silent
+recording, a "Watch the narrated version with captions" link when the narrated
+cut was published, or the observed demo status. Do not invent a link. Finish
+report persistence before teardown.
 
 ## First example — OpenShell
 

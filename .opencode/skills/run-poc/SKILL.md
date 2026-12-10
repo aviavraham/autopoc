@@ -22,6 +22,12 @@ Automated Proof-of-Concept pipeline for deploying GitHub projects on OpenShift A
 - ❌ EXPLICIT FAILURE: Clear error at specific phase with failure reason recorded
 - 🚫 UNACCEPTABLE: Stopping mid-pipeline to describe remaining phases
 
+**THE RUN IS UNATTENDED.** Nobody can answer a question: ending your turn ends
+the run. Never stop to ask for a decision. When a step is blocked by a missing
+credential, permission or policy, record the blocker and its reason in state
+and the report, skip only that step and what depends on it, and continue with
+every remaining phase, including the blog.
+
 ## Before You Start
 
 1. **Read the state file** if it exists: `$AUTOPOC_WORK_DIR/poc-state.yaml` (default work dir: `/workspace` in pods, `/tmp/autopoc` locally). If a state file exists with completed phases, resume from the last incomplete phase.
@@ -779,7 +785,8 @@ Once the original tests pass on OpenShift, and while the tested deployment is
 still available, execute `references/feature-demo.md` in this worker. Write a
 storyboard of the major use cases from AutoPoC's evaluation, then use the
 feature scenario and the recorder to exercise either the project's CLI or its
-UI. Wait for the bounded recording and its publication result before
+UI. After review, publish the clip and its narrated version with captions.
+Wait for the bounded recording, narration and publication results before
 continuing. On resume, check the current execution's demo state before
 recording again. Failed deployments, failed tests, incomplete test capture and
 skipped scenarios are ineligible. Capture and publication have their own

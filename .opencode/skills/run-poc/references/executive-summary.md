@@ -51,7 +51,9 @@ worker stopped waiting. An existing Job is reconciled by name and UID.
   mutable tag. `AUTOPOC_EXECUTIVE_NAMESPACE` selects its namespace.
 - Configure `AUTOPOC_EXECUTIVE_FOLDER_ID` or the existing
   `GOOGLE_DOCS_FOLDER_ID`; use the existing mounted Google service-account
-  credentials. Never make artifacts public implicitly.
+  credentials. Never make artifacts public implicitly: never change Drive
+  sharing. Drive URLs, IDs and hashes may still go to a public artifact
+  repository, because only people granted access can open the files.
 - The namespace needs `autopoc-executive-renderer` ServiceAccount and the Google
   credentials Secret. Install `deploy/executive/rbac.yaml` once; the renderer
   has no workload API permissions. Link a configured private-registry pull

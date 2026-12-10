@@ -557,3 +557,123 @@ def test_narrated_link_needs_a_drive_url_and_one_recording_section():
     assert add_narrated_link(report * 2, link) == report * 2
     linked = add_narrated_link(report, link)
     assert linked.count(link) == 1 and add_narrated_link(linked, link) == linked
+
+
+def narration_setup(tmp_path, monkeypatch, status="published"):
+    from autopoc.tools import google_drive_tools
+
+    clip = tmp_path / "feature-demo.webm"
+    clip.write_bytes(b"silent recording")
+    digest = hashlib.sha256(clip.read_bytes()).hexdigest()
+    cues = tmp_path / "cues.json"
+    cues.write_text(json.dumps([{"at": 0.5, "text": "Each task gets its own workspace."}]))
+    credentials = tmp_path / "credentials.json"
+    credentials.write_text("{}")
+    monkeypatch.setenv("AUTOPOC_SHEET_CREDENTIALS", str(credentials))
+    monkeypatch.setenv("AUTOPOC_EXECUTIVE_FOLDER_ID", "artifact-folder")
+    monkeypatch.setenv("AUTOPOC_SPEECH_PYTHON", "/speech/python")
+    monkeypatch.setenv("AUTOPOC_SPEECH_ASSETS", "/speech/assets")
+    state = passing_state()
+    state["feature_demo"] = {
+        "status": status,
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "path": str(clip),
+        "sha256": digest,
+        "title": "Feature demo",
+    }
+    uploads = []
+
+    class Drive:
+        def allocate_file_id(self):
+            return f"narrated-{len(uploads)}"
+
+        def upload_file_once(self, path, file_id, folder):
+            uploads.append((Path(path).name, file_id, folder))
+            return {
+                "file_id": file_id,
+                "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+            }
+
+    monkeypatch.setattr(google_drive_tools, "create_google_drive_service", lambda _: Drive())
+    return clip, digest, cues, state, uploads
+
+
+def test_narration_voices_the_reviewed_clip_and_publishes_it(tmp_path, monkeypatch):
+    from autopoc import feature_demo
+
+    clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch)
+    calls = []
+
+    def speak(argv, **kwargs):
+        calls.append(argv)
+        review = json.loads(Path(argv[argv.index("--review") + 1]).read_text())
+        assert review == {
+            "feature_demo_sha256": digest,
+            "feature_demo_narration": json.loads(cues.read_text()),
+        }
+        output = Path(argv[argv.index("--output") + 1])
+        output.mkdir()
+        (output / "feature-demo.mp4").write_bytes(b"narrated cut")
+
+    monkeypatch.setattr(feature_demo.subprocess, "run", speak)
+    state_path = tmp_path / "state.json"
+    with pytest.raises(ValueError, match="reviewed recording"):
+        feature_demo.narrate(state_path, state, "wrong-hash", cues)
+    result = feature_demo.narrate(state_path, state, digest, cues)
+    assert calls[0][:3] == ["/speech/python", "-m", "autopoc.demo_voiceover"]
+    assert calls[0][calls[0].index("--assets") + 1] == "/speech/assets"
+    assert result["status"] == "published"
+    assert result["url"] == "https://drive.google.com/file/d/narrated-0/view"
+    assert uploads == [("feature-demo.mp4", "narrated-0", "artifact-folder")]
+    saved = json.loads(state_path.read_text())["feature_demo"]
+    assert saved["status"] == "published" and saved["narrated"]["status"] == "published"
+    # A published narration is final; retries never voice or upload it twice.
+    reloaded = json.loads(state_path.read_text())
+    assert feature_demo.narrate(state_path, reloaded, digest, cues)["status"] == "published"
+    assert len(calls) == 1 and len(uploads) == 1
+
+
+def test_narration_too_long_for_the_action_fails_with_a_fixable_reason(tmp_path, monkeypatch):
+    import subprocess
+
+    from autopoc import feature_demo
+
+    clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch, "captured")
+
+    def speak(argv, **kwargs):
+        raise subprocess.CalledProcessError(
+            1, argv, stderr="ValueError: Shorten the demo narration to fit the recorded action"
+        )
+
+    monkeypatch.setattr(feature_demo.subprocess, "run", speak)
+    state_path = tmp_path / "state.json"
+    result = feature_demo.narrate(state_path, state, digest, cues)
+    assert result["status"] == "failed"
+    assert "shorten" in result["reason"].lower()
+    assert state["feature_demo"]["status"] == "captured"
+    assert not uploads
+
+
+def test_report_links_the_narrated_cut_next_to_the_recording(tmp_path):
+    state = passing_state()
+    state["feature_demo"] = {
+        "status": "published",
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "title": "OpenShell",
+        "url": "https://drive.google.com/file/d/silent/view",
+        "narrated": {
+            "status": "published",
+            "url": "https://drive.google.com/file/d/narrated/view",
+        },
+    }
+    report = tmp_path / "poc-report.md"
+    report.write_text("# PoC report\n")
+    link_report(report, state)
+    text = report.read_text()
+    assert "[OpenShell](https://drive.google.com/file/d/silent/view)" in text
+    assert (
+        "[Watch the narrated version with captions](https://drive.google.com/file/d/narrated/view)"
+        in text
+    )

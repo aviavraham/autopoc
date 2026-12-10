@@ -11,6 +11,7 @@
 
 # Same digest-pinned binaries and notices as the executive renderer.
 FROM docker.io/mwader/static-ffmpeg@sha256:d9b22f65c2049d73bf8ae556bb4c5c7d45e9fb85939d87951ed98f22b0f19105 AS ffmpeg
+FROM ghcr.io/astral-sh/uv:0.9.5 AS uv
 FROM registry.access.redhat.com/ubi9/python-312:latest
 
 LABEL io.k8s.description="AutoPoC — OpenCode-driven PoC pipeline for OpenShift AI" \
@@ -70,6 +71,22 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/autopoc/browsers
 RUN python -m playwright install chromium ffmpeg && chmod -R a+rX /opt/autopoc/browsers
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY renderer/assets/ffmpeg/ /usr/share/licenses/autopoc-ffmpeg/
+
+# Offline Heart narration for the live use-case video: the renderer's pinned
+# Kokoro stack, kept outside /opt/autopoc so the skill repository stays small.
+COPY --from=uv /uv /usr/local/bin/uv
+COPY renderer/pyproject.toml renderer/requirements.lock /opt/autopoc-speech/
+COPY renderer/assets/kokoro/ /opt/autopoc-speech/kokoro/
+COPY scripts/prepare-kokoro-assets.py /opt/autopoc-speech/prepare-kokoro-assets.py
+ENV AUTOPOC_SPEECH_PYTHON=/opt/autopoc-speech/venv/bin/python \
+    AUTOPOC_SPEECH_ASSETS=/opt/autopoc-speech/assets
+RUN uv venv --python /usr/bin/python3.12 /opt/autopoc-speech/venv && \
+    UV_CACHE_DIR=/tmp/uv-cache uv pip install --python /opt/autopoc-speech/venv/bin/python \
+      --require-hashes --index-strategy unsafe-best-match -r /opt/autopoc-speech/requirements.lock && \
+    /opt/autopoc-speech/venv/bin/python /opt/autopoc-speech/prepare-kokoro-assets.py \
+      --manifest /opt/autopoc-speech/kokoro/manifest.json \
+      --output-dir /opt/autopoc-speech/assets --include-package-licenses && \
+    rm -rf /tmp/uv-cache && chmod -R a+rX /opt/autopoc-speech
 
 # Copy project source (tools, config, prompts, templates)
 COPY src/ /opt/autopoc/src/
