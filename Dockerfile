@@ -80,8 +80,10 @@ COPY renderer/assets/kokoro/ /opt/autopoc-speech/kokoro/
 COPY scripts/prepare-kokoro-assets.py /opt/autopoc-speech/prepare-kokoro-assets.py
 ENV AUTOPOC_SPEECH_PYTHON=/opt/autopoc-speech/venv/bin/python \
     AUTOPOC_SPEECH_ASSETS=/opt/autopoc-speech/assets
-RUN uv venv --python /usr/bin/python3.12 /opt/autopoc-speech/venv && \
-    UV_CACHE_DIR=/tmp/uv-cache uv pip install --python /opt/autopoc-speech/venv/bin/python \
+# A root-owned uv cache under $HOME would stop OpenCode creating ~/.cache at runtime.
+RUN export UV_CACHE_DIR=/tmp/uv-cache && \
+    uv venv --python /usr/bin/python3.12 /opt/autopoc-speech/venv && \
+    uv pip install --python /opt/autopoc-speech/venv/bin/python \
       --require-hashes --index-strategy unsafe-best-match -r /opt/autopoc-speech/requirements.lock && \
     /opt/autopoc-speech/venv/bin/python /opt/autopoc-speech/prepare-kokoro-assets.py \
       --manifest /opt/autopoc-speech/kokoro/manifest.json \
