@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import codecs
 import json
 import os
@@ -27,40 +28,71 @@ INTRO_MS, CHAPTER_MS, STEP_DONE_MS, OUTRO_MS = 3500, 2500, 1200, 4000
 _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-_])")
 _TERMINAL = """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>AutoPoC terminal</title><style>
-body{background:#0b1220;color:#e5eef8;margin:0;font:22px/1.45 monospace}
-header{display:flex;gap:18px;align-items:center;padding:14px 28px;background:#151f33;
-font:600 20px/1.3 sans-serif}header:empty{display:none}
+body{background:#151515;color:#f0f0f0;margin:0;font:22px/1.45 monospace}
+header{display:flex;gap:18px;align-items:center;padding:14px 28px;background:#292929;
+font:500 20px/1.3 "Red Hat Text",sans-serif}header:empty{display:none}
 #step{color:#9fb3c8}#use{flex:1}
 #tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px;
 text-transform:uppercase}
 pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px 140px}
 .prompt{color:#7ee787}.command{color:#ffd866}
 </style><header id="bar"></header><pre id="terminal"></pre></html>"""
-# Cards are built with DOM APIs and textContent so storyboard text is never
-# parsed as HTML, and a project's markup cannot alter them.
-_SHOW_CARD = """([kicker, title, lines, footer, prominent]) => {
+# Cards follow the Red Hat standard presentation template: a red title field
+# (black for use-case dividers) above a white band with the Red Hat logo, in
+# Red Hat Display and Text. They are built with DOM APIs and textContent so
+# storyboard text is never parsed as HTML, and a project's markup cannot alter
+# them. Without the brand assets they keep the same layout in system fonts.
+_SHOW_CARD = """([layout, kicker, title, lines, footer, brand]) => {
   document.getElementById('autopoc-caption')?.remove();
+  if (brand.fonts && !document.getElementById('autopoc-brand')) {
+    const weights = {Regular: 400, Medium: 500, Bold: 700};
+    const style = document.createElement('style');
+    style.id = 'autopoc-brand';
+    style.textContent = Object.entries(brand.fonts).map(([name, url]) => {
+      const [family, weight] = name.split('-');
+      return `@font-face{font-family:"Red Hat ${family}";src:url("${url}") format("woff2");` +
+        `font-weight:${weights[weight]}}`;
+    }).join('');
+    (document.head || document.documentElement).append(style);
+  }
+  const display = '"Red Hat Display", sans-serif', text = '"Red Hat Text", sans-serif';
+  const node = (parent, content, style) => {
+    const element = document.createElement('div');
+    element.textContent = content;
+    Object.assign(element.style, style);
+    parent.append(element);
+    return element;
+  };
   const card = document.createElement('div');
   card.id = 'autopoc-card';
   Object.assign(card.style, {position: 'fixed', inset: '0', zIndex: '2147483647',
-    display: 'flex', flexDirection: 'column', justifyContent: 'center',
-    padding: '0 96px', background: 'linear-gradient(135deg, #0b1220, #1f2a44)',
-    color: '#ffffff'});
-  const add = (text, style) => {
-    const line = document.createElement('div');
-    line.textContent = text;
-    Object.assign(line.style, style);
-    card.append(line);
-  };
-  add(kicker, {color: '#ff6b6b', font: '600 24px/1.3 sans-serif',
-    letterSpacing: '0.08em', textTransform: 'uppercase'});
-  add(title, {font: '700 56px/1.15 sans-serif', margin: '18px 0 28px'});
-  for (const line of lines) add(line, {font: '28px/1.5 sans-serif', color: '#c9d6e3'});
-  add(footer, prominent
-    ? {font: '600 32px/1.35 sans-serif', marginTop: '36px', paddingLeft: '20px',
-       borderLeft: '6px solid #ee0000'}
-    : {font: '22px/1.4 sans-serif', marginTop: '36px', color: '#a9bccf'});
+    display: 'grid', gridTemplateRows: '1fr 96px', background: '#ffffff'});
+  const field = node(card, '', {background: layout === 'divider' ? '#151515' : '#ee0000',
+    color: '#ffffff', padding: '0 96px', display: 'flex', alignItems: 'center', gap: '64px'});
+  const main = node(field, '', {flex: '1.4'});
+  node(main, kicker, {font: `500 22px/1.3 ${text}`, letterSpacing: '0.06em',
+    textTransform: 'uppercase', color: layout === 'divider' ? '#ee0000' : '#ffffff'});
+  node(main, title, {font: `500 54px/1.15 ${display}`, margin: '16px 0 24px'});
+  const closing = layout === 'closing';
+  for (const line of closing ? [] : lines) node(main, line, {font: `400 26px/1.45 ${text}`});
+  node(main, footer, closing
+    ? {font: `500 30px/1.35 ${display}`, paddingLeft: '20px', borderLeft: '6px solid #ffffff'}
+    : {font: `400 20px/1.4 ${text}`, marginTop: '32px'});
+  if (closing) {
+    const list = node(field, '', {flex: '1'});
+    for (const line of lines) node(list, line, {font: `500 26px/1.4 ${text}`, margin: '14px 0'});
+  }
+  const band = node(card, '', {display: 'flex', alignItems: 'center',
+    justifyContent: 'flex-end', padding: '0 64px'});
+  if (brand.logo) {
+    const logo = document.createElement('img');
+    logo.src = brand.logo;
+    logo.alt = 'Red Hat';
+    logo.style.height = '40px';
+    band.append(logo);
+  }
   (document.body || document.documentElement).append(card);
+  return document.fonts.ready.then(() => true);
 }"""
 # A lower-third caption explains each step in plain language and turns green
 # only after the step's own checks pass.
@@ -72,15 +104,34 @@ _CAPTION = """([text, done]) => {
     Object.assign(box.style, {position: 'fixed', left: '50%', bottom: '40px',
       transform: 'translateX(-50%)', zIndex: '2147483646', width: 'max-content',
       maxWidth: '1100px',
-      padding: '14px 28px', borderRadius: '12px', background: 'rgba(11, 18, 32, 0.92)',
-      font: '600 30px/1.3 sans-serif', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)'});
+      padding: '14px 28px', borderRadius: '12px',       font: '500 30px/1.3 "Red Hat Text", sans-serif', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)'});
     (document.body || document.documentElement).append(box);
   }
   box.textContent = (done ? '\u2713 ' : '\u25b6 ') + text;
   box.style.color = done ? '#7ee787' : '#ffffff';
+  box.style.background = 'rgba(21, 21, 21, 0.92)';
   box.style.border = '2px solid ' + (done ? '#2ea043' : '#ee0000');
 }"""
 _HIDE_CARD = "() => document.getElementById('autopoc-card')?.remove()"
+
+
+def _brand() -> dict:
+    """Red Hat fonts and logo from the renderer's committed brand assets, as data URLs."""
+    default = Path(__file__).resolve().parents[2] / "renderer/assets/redhat"
+    root = Path(os.environ.get("AUTOPOC_BRAND_ASSETS", default))
+    try:
+        fonts = {
+            f"{family}-{weight}": "data:font/woff2;base64,"
+            + base64.b64encode(
+                (root / f"fonts/RedHat{family}-{weight}.woff2").read_bytes()
+            ).decode()
+            for family, weight in (("Display", "Medium"), ("Text", "Regular"), ("Text", "Medium"))
+        }
+        logo = (root / "logos/redhat-logo-standard.svg").read_bytes()
+    except OSError:
+        # ponytail: an unbranded card beats a failed recording; the layout stays the same.
+        return {}
+    return {"fonts": fonts, "logo": "data:image/svg+xml;base64," + base64.b64encode(logo).decode()}
 
 
 class Recorder:
@@ -96,6 +147,7 @@ class Recorder:
         self.timeline: list[dict] = []
         self._next = 0
         self._in_step = False
+        self.brand = _brand()
 
     def _now(self) -> float:
         return round(time.monotonic() - self.origin, 2)
@@ -103,16 +155,15 @@ class Recorder:
     def _card(
         self,
         event: dict,
+        layout: str,
         kicker: str,
         title: str,
         lines: list[str],
         footer: str,
         delay: int,
-        *,
-        prominent: bool = False,
     ) -> None:
         event["at"] = self._now()
-        self.page.evaluate(_SHOW_CARD, [kicker, title, lines, footer, prominent])
+        self.page.evaluate(_SHOW_CARD, [layout, kicker, title, lines, footer, self.brand])
         self.page.wait_for_timeout(delay)
         event["end"] = self._now()
         self.timeline.append(event)
@@ -124,7 +175,15 @@ class Recorder:
         footer = f"{count} major use case{'s' * (count > 1)}, live on OpenShift"
         if story["strategy"]:
             footer += " · Strategy fit: " + ", ".join(story["strategy"])
-        self._card({"event": "intro"}, "AutoPoC live demo", story["title"], lines, footer, INTRO_MS)
+        self._card(
+            {"event": "intro"},
+            "title",
+            "AutoPoC live demo",
+            story["title"],
+            lines,
+            footer,
+            INTRO_MS,
+        )
         self.page.evaluate(_HIDE_CARD)
 
     def chapter(self, chapter_id: str) -> None:
@@ -136,6 +195,7 @@ class Recorder:
         self._next += 1
         self._card(
             {"event": "chapter", "id": chapter_id},
+            "divider",
             f"Use case {self._next} of {len(chapters)} · {chapter['capability']}",
             chapter["title"],
             [chapter["value"]],
@@ -176,12 +236,12 @@ class Recorder:
         # The final card stays on screen so the clip ends on the takeaway.
         self._card(
             {"event": "outro"},
+            "closing",
             "Shown live on OpenShift",
             self.story["title"],
             lines,
             self.story["takeaway"],
             OUTRO_MS,
-            prominent=True,
         )
 
 

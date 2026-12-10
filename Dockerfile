@@ -71,6 +71,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/autopoc/browsers
 RUN python -m playwright install chromium ffmpeg && chmod -R a+rX /opt/autopoc/browsers
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY renderer/assets/ffmpeg/ /usr/share/licenses/autopoc-ffmpeg/
+# Red Hat template fonts and logo for the live demo's title, divider and closing cards.
+COPY renderer/assets/redhat/ /opt/autopoc-brand/
+ENV AUTOPOC_BRAND_ASSETS=/opt/autopoc-brand
 
 # Offline Heart narration for the live use-case video: the renderer's pinned
 # Kokoro stack, kept outside /opt/autopoc so the skill repository stays small.

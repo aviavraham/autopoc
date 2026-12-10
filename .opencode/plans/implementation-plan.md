@@ -2182,3 +2182,12 @@ The narrated cut, made only by the executive renderer, was never produced.
   repositories and never changes Drive sharing.
 - The skill states the run is unattended: record a blocker, skip only what
   depends on it and continue, including the blog.
+
+### ✅ Red Hat template for the demo cards
+
+The live demo's opening, use-case and closing cards follow the Red Hat
+standard presentation template: a red title field (black for use-case
+dividers) above a white band with the corporate logo, in Red Hat Display and
+Text. They reuse the renderer's committed brand assets, embedded as data URLs.
+Without the assets the cards keep the layout in system fonts. The terminal and
+captions use the brand neutrals and Red Hat Text.

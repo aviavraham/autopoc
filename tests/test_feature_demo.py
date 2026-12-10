@@ -199,21 +199,40 @@ def test_storyboard_cards_frame_the_business_story():
     assert [e["event"] for e in terminal.timeline] == ["intro", "chapter", "chapter", "outro"]
     assert all(0 < e["at"] <= e["end"] for e in terminal.timeline)
     intro, first, second, outro = page.cards()
-    assert intro == [
+    assert intro[:5] == [
+        "title",
         "AutoPoC live demo",
         "OpenShell sandboxes",
         [f"Challenge: {STORY['problem']}", f"Solution: {STORY['pitch']}"],
         "2 major use cases, live on OpenShift · Strategy fit: Agentic AI",
-        False,
     ]
-    assert first[:3] == [
+    assert first[:4] == [
+        "divider",
         "Use case 1 of 2 · agent-runtime",
         "Start a sandbox",
         ["Each task gets a clean environment"],
     ]
-    assert second[3] == "Benefit: Strategic alignment"
-    assert outro[2:] == [["✓ Start a sandbox", "✓ Run as non-root"], STORY["takeaway"], True]
-    assert not any("test" in str(card).lower() for card in page.cards())
+    assert second[4] == "Benefit: Strategic alignment"
+    assert outro[:1] + outro[3:5] == [
+        "closing",
+        ["✓ Start a sandbox", "✓ Run as non-root"],
+        STORY["takeaway"],
+    ]
+    assert not any("test" in str(card[:5]).lower() for card in page.cards())
+    # Every card carries the Red Hat template's fonts and logo.
+    brand = intro[5]
+    assert brand["logo"].startswith("data:image/svg+xml;base64,")
+    assert set(brand["fonts"]) == {"Display-Medium", "Text-Regular", "Text-Medium"}
+
+
+def test_cards_fall_back_to_system_fonts_without_brand_assets(tmp_path, monkeypatch):
+    from autopoc.feature_recording import Terminal
+
+    monkeypatch.setenv("AUTOPOC_BRAND_ASSETS", str(tmp_path / "missing"))
+    page = FakePage()
+    terminal = Terminal(page, STORY, 0)
+    terminal.intro()
+    assert page.cards()[0][5] == {}
 
 
 def storyboard(**changes):

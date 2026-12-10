@@ -70,7 +70,10 @@ command names. Each text field is at most 120 characters unless noted.
 Use plain text only: no Markdown, brackets, backticks or angle brackets. See
 `feature-demo-examples/openshell.storyboard.json`.
 
-The recorder turns the storyboard into on-screen cards. The opening card
+The recorder turns the storyboard into on-screen cards in the Red Hat
+standard presentation template: Red Hat Display and Text on a red title
+field, black for use-case dividers, above a white band with the Red Hat
+logo. The opening card
 shows the title, the challenge, the solution and the strategy fit from the
 evaluation's strategy areas. Each use case card shows its capability, title,
 value and the evaluation criterion as its benefit. CLI recordings keep the
