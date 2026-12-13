@@ -101,15 +101,26 @@ Use a vision-capable worker model and the configured private artifact folder
 for unattended review and publication. See the [recorder workflow and OpenShell
 example](.opencode/skills/run-poc/references/feature-demo.md).
 
+### Review a finished demo
+
+AutoPoC reviews the final standalone video when its matching report is ready. For a local edit, run:
+
+```bash
+autopoc-tools demo-review --report poc-report.md --video final-demo.mp4 --output-dir private-reviews
+```
+
+Open `review.md` beside the returned JSON path to see the viewer's account, evidence at specific times and suggested edits. The review uses English speech recognition from the actual soundtrack and a local or on-cluster vision model by default. An opt-in Red Hat EnMaaS provider supports Claude Opus. See the [demo reviewer skill](.opencode/skills/demo-review/SKILL.md) for configuration.
+
 ## Available Skills
 
-The AutoPoC OpenCode agent provides three specialized skills:
+The AutoPoC OpenCode agent provides these specialized skills:
 
 | Skill | Description |
 |-------|-------------|
 | **run-poc** | Complete 11-phase PoC pipeline for a single GitHub repository |
 | **run-sheet** | Batch process PoC candidates from Google Sheets |
 | **blog-create** | Generate developer blog posts from PoC results |
+| **demo-review** | Assess the finished demo against the PoC report |
 
 Each skill provides comprehensive instructions for OpenCode to follow, including error handling and retry logic.
 

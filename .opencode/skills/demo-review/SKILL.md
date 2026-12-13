@@ -1,0 +1,20 @@
+---
+name: demo-review
+description: Review how well a finished demo communicates the corresponding AutoPoC report to an OpenShift AI stakeholder. Run automatically after both artifacts are available, or on demand for a private edited cut.
+---
+
+# Review a demo
+
+Invoke the independent viewer and comparison calls through the worker CLI. Supply the report for the same run. For a hand-edited cut use its actual final file.
+
+```bash
+autopoc-tools demo-review --report "$REPORT" --video "$FINAL_DEMO" --output-dir "$PRIVATE_REVIEW_DIR"
+```
+
+For an automated run use `autopoc-tools demo-review --state "$WORK_DIR/poc-state.yaml"`. Allow up to 30 minutes for local CPU transcription and vision calls when invoking the Bash tool. Read the JSON receipt. The adjacent `review.md` is for the editor. A complete review gives a verdict, first-person viewer account, timestamps, report headings and suggested edits. An incomplete review lists the failed stage. Retry after the missing input, model or tool becomes available. A completed review is reused for the same inputs, model and reviewer version.
+
+The worker image includes FFmpeg and English whisper.cpp. A local installation can set `AUTOPOC_WHISPER_CLI` and `AUTOPOC_WHISPER_MODEL` to its executable and compatible English GGML weights. Vision uses the local OpenAI-compatible Service from the worker configuration (`LLM_BASE_URL`, `LLM_MODEL`, optional `LLM_API_KEY`). Override with `AUTOPOC_REVIEW_BASE_URL` and `AUTOPOC_REVIEW_MODEL` for a local model or loopback port-forward. The endpoint must accept images and structured JSON responses. Red Hat EnMaaS is an opt-in alternative. Set `AUTOPOC_REVIEW_PROVIDER=enmaas` and supply `AUTOPOC_ENMAAS_API_KEY` through the job secret or local process environment. This sends the sampled frames, transcript, and report to the fixed enterprise gateway at `https://api.enmaas.devshift.net`. The default enterprise model is `claude-opus-5-5`. The audio file stays local. [Red Hat EnMaaS service documentation](https://source.redhat.com/departments/products_and_global_engineering/workload_management/enmaas)
+
+The viewing pass receives frame samples and speech recognized from the soundtrack. It has no tools or access to the report.
+
+Keep both review files and private media outside the fork. Surface editing feedback to the operator. Publication, test outcomes and teardown proceed independently.

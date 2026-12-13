@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and saved its editable sources. Shared image rollout and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Added the advisory demo comprehension reviewer. Shared image rollout and Drive publication validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Added automatic and on-demand comprehension review. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2105,6 +2105,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Deliver the extended OpenShell walkthrough with an OpenShift AI introduction, slower use cases and a Red Hat Q&A close | ✅ Completed |
 | Add a narrated Slidev and TopoLoop deployment walkthrough before the OpenShell CLI demonstration | ✅ Delivered |
 | Save the editable OpenShell video sources and rebuild instructions | ✅ Complete |
+| Add the advisory demo comprehension reviewer and test edits against the OpenShell report | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2261,3 +2262,24 @@ The narration, title and closing cards, four Slidev/TopoLoop setup scenes,
 footage edit points, and verification scripts are in
 `presentations/openshell-2026-12-13/`. The README identifies the original
 capture by hash and gives the commands for rebuilding from private inputs.
+
+### ✅ Review stakeholder comprehension of finished demos
+
+The reviewer first watches the rendered cut using timestamped pictures and speech
+recognized from its soundtrack. A separate comparison pass reads the PoC report.
+It writes a private viewer account, evidence and editing advice. The run skill
+and renderer reconciliation both support the advisory review. Red Hat EnMaaS
+is an opt-in alternative to local or cluster vision inference.
+
+Local checks with the enterprise Opus reviewer identified missing setup,
+distinguished a narrated non-root check from visible output, and flagged
+a fabricated production-readiness conclusion as misleading. Worker rollout
+remains pending.
+
+The 397.4-second OpenShell cut received `needs edits` from the Red Hat EnMaaS
+`claude-opus-5-5` reviewer. The blind pass used 76 timestamped frames and
+46 locally transcribed speech segments. It understood all three use cases.
+At 5:56 the sandbox deletion and the wait command are visible, but the shot
+ends before the pod-deletion confirmation. The report comparison also called
+for an explicit controlled-pilot conclusion. Repeating the command reused
+the completed private review.

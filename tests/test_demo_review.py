@@ -1,0 +1,230 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from autopoc import demo_review as review
+from autopoc import demo_review_media as media
+from autopoc.cli_tools import build_parser
+
+
+class TestViewer:
+    """A deterministic vision backend for testing isolation and citation handling."""
+
+    def ask(self, instruction, evidence, schema, image=None):
+        if schema is not review.Comparison:
+            assert "REPORT_ONLY" not in str(evidence)
+        if schema is review.Window:
+            assert image == b"sheet" and evidence["actual_transcript"][0]["text"] == "actual speech"
+            return schema(seen="a shell", heard="a result", unclear="the output", inspect_frame=1)
+        if schema is review.Detail:
+            assert image == b"frame"
+            return schema(visible_evidence="terminal command")
+        if schema is review.Account:
+            return schema(summary="I saw a shell.", uncertainties=["Was the result shown?"])
+        assert "OLD_RECORDING" not in evidence["report"]
+        rows = []
+        for topic in ["purpose", "setup", "use case", "outcome", "limitation"]:
+            rows.append(
+                {
+                    "topic": topic,
+                    "takeaway": topic,
+                    "section": "REPORT_ONLY",
+                    "evidence": "shown",
+                    "seconds": [1],
+                    "assessment": "Visible",
+                    "severity": "none",
+                    "edit": "",
+                }
+            )
+        return schema(takeaways=rows)
+
+
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch):
+    report = tmp_path / "report.md"
+    report.write_text(
+        "# REPORT_ONLY\nControlled pilot\n<!-- autopoc-feature-demo:start -->\n## OLD_RECORDING\n<!-- autopoc-feature-demo:end -->"
+    )
+    video = tmp_path / "demo.mp4"
+    video.write_bytes(b"movie")
+    monkeypatch.setattr(review, "Reviewer", TestViewer)
+    monkeypatch.setattr(media, "inspect_video", lambda path: (397.4, True, [0]))
+    monkeypatch.setattr(
+        media, "transcribe", lambda *args: [{"start": 0, "end": 3, "text": "actual speech"}]
+    )
+    monkeypatch.setattr(media, "sample_times", lambda *args: [1])
+    monkeypatch.setattr(media, "frame", lambda *args: b"frame")
+    monkeypatch.setattr(media, "contact_sheet", lambda frames: b"sheet")
+    return report, video, tmp_path / "reviews"
+
+
+def test_review_from_cli_and_cache(sandbox, monkeypatch, capsys):
+    report, video, out = sandbox
+    args = build_parser().parse_args(
+        ["demo-review", "--report", str(report), "--video", str(video), "--output-dir", str(out)]
+    )
+    args.func(args)
+    receipt = json.loads(capsys.readouterr().out)
+    path = Path(receipt["path"])
+    assert receipt["verdict"] == "clear"
+    assert json.loads(path.read_text())["duration_seconds"] == 397.4
+    assert "0:01" in path.with_suffix(".md").read_text()
+    assert path.parent.stat().st_mode & 0o077 == 0
+    monkeypatch.setattr(media, "transcribe", lambda *a: pytest.fail("should reuse review"))
+    assert review.review_demo(*sandbox) == receipt
+    monkeypatch.setattr(
+        media, "transcribe", lambda *a: (_ for _ in ()).throw(ValueError("ASR unavailable"))
+    )
+    video.write_bytes(b"changed edit")
+    failed = review.review_demo(*sandbox)
+    assert failed["path"] != receipt["path"]
+    assert failed["status"] == "incomplete" and "ASR unavailable" in failed["reason"]
+
+
+def test_missing_inputs_and_current_run(sandbox, monkeypatch):
+    report, video, out = sandbox
+    target = out.parent / "state.yaml"
+    target.write_text(
+        json.dumps(
+            {
+                "project": {"run_id": "run"},
+                "poc_report": {
+                    "canonical_report_path": str(report),
+                    "canonical_report_sha256": review.sha(report),
+                },
+            }
+        )
+    )
+    assert review.review_run(target)["status"] == "incomplete"
+    monkeypatch.setattr(
+        "autopoc.feature_demo._current_demo",
+        lambda state: {"narrated": {"path": str(video), "sha256": review.sha(video)}},
+    )
+    receipt = review.review_run(target)
+    assert receipt["status"] == "complete"
+    assert json.loads(target.read_text())["demo_review"] == receipt
+    with pytest.raises(ValueError, match="another run"):
+        review.review_run(target, run_id="unrelated")
+    assert review.review_demo(report, video, out, expected_video="wrong")["status"] == "incomplete"
+
+
+def test_silent_video_skips_transcription(sandbox, monkeypatch):
+    monkeypatch.setattr(media, "inspect_video", lambda path: (7, False, []))
+    monkeypatch.setattr(media, "transcribe", lambda *args: pytest.fail("no soundtrack"))
+    monkeypatch.setattr(
+        review,
+        "watch",
+        lambda reviewer, video, times, speech, duration: {
+            "account": {"summary": "I saw a shell", "uncertainties": []},
+            "windows": [{"panel_seconds": [1], "actual_transcript": speech}],
+        },
+    )
+    result = json.loads(Path(review.review_demo(*sandbox)["path"]).read_text())
+    assert result["mode"] == "visual only"
+
+
+@pytest.mark.parametrize(
+    ("evidence", "severity", "verdict"),
+    [
+        ("missing", "edit", "needs edits"),
+        ("narrated only", "edit", "needs edits"),
+        ("contradicted", "material contradiction", "misleading"),
+    ],
+)
+def test_material_edits_and_invalid_citations(sandbox, monkeypatch, evidence, severity, verdict):
+    orig = TestViewer.ask
+
+    def edited(self, instruction, data, schema, image=None):
+        result = orig(self, instruction, data, schema, image)
+        if schema is review.Comparison:
+            row = result.takeaways[-1]
+            row.evidence, row.severity, row.edit = evidence, severity, "Revise this scene"
+        return result
+
+    monkeypatch.setattr(TestViewer, "ask", edited)
+    assert review.review_demo(*sandbox)["verdict"] == verdict
+    monkeypatch.setattr(media, "sample_times", lambda *a: [2])
+    # No observed picture or transcript boundary at the reviewer's 1s timestamp.
+    sandbox[1].write_bytes(b"new")
+    assert "unobserved time" in review.review_demo(*sandbox)["reason"]
+
+
+def test_model_stays_local(monkeypatch):
+    monkeypatch.setenv("AUTOPOC_REVIEW_BASE_URL", "https://api.openai.com/v1")
+    with pytest.raises(ValueError, match="loopback"):
+        review.Reviewer()
+    monkeypatch.setenv("AUTOPOC_REVIEW_BASE_URL", "http://localhost:8888/v1")
+    assert review.Reviewer().url.endswith("/v1/chat/completions")
+
+
+def test_enmaas_uses_enterprise_endpoint_and_isolated_key(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("AUTOPOC_REVIEW_PROVIDER", "enmaas")
+    monkeypatch.delenv("AUTOPOC_REVIEW_MODEL", raising=False)
+    monkeypatch.delenv("AUTOPOC_ENMAAS_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="AUTOPOC_ENMAAS_API_KEY"):
+        review.Reviewer()
+    monkeypatch.setenv("AUTOPOC_ENMAAS_API_KEY", "test-enterprise-key")
+    monkeypatch.setenv("LLM_API_KEY", "unrelated")
+    monkeypatch.setenv("AUTOPOC_REVIEW_BASE_URL", "https://elsewhere.invalid")
+
+    def post(client, url, *, json, headers):
+        assert url == "https://api.enmaas.devshift.net/v1/messages"
+        assert json["model"] == "claude-opus-5-5" and headers["x-api-key"] == "test-enterprise-key"
+        assert "Authorization" not in headers
+        assert json["messages"][0]["content"][-1]["type"] == "image"
+        assert "tools" not in json
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "content": [
+                    {"type": "thinking"},
+                    {"type": "text", "text": '{"visible_evidence":"terminal"}'},
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", post)
+    assert (
+        review.Reviewer().ask("read the frame", {}, review.Detail, b"frame").visible_evidence
+        == "terminal"
+    )
+
+
+def test_real_media_sampling_and_muted_soundtrack(tmp_path):
+    import shutil
+    import subprocess
+
+    if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+        pytest.skip("FFmpeg tools unavailable")
+    path = tmp_path / "cut.mkv"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=white:s=320x180:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=16000:cl=mono",
+            "-shortest",
+            "-c:v",
+            "ffv1",
+            "-c:a",
+            "pcm_s16le",
+            path,
+        ],
+        check=True,
+    )
+    duration, audio, chapters = media.inspect_video(path)
+    assert audio and media.transcribe(path, tmp_path) == []
+    times = media.sample_times(path, duration, chapters)
+    assert times[0] == 0 and times[-1] < duration
+    assert media.contact_sheet([media.frame(path, t) for t in times]).startswith(b"\xff\xd8")

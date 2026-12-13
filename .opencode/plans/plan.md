@@ -1176,4 +1176,5 @@ tracking update on the same branch. No merge or production activation.
 | Deliver the extended OpenShell walkthrough with an OpenShift AI introduction, slower use cases and a Red Hat Q&A close | ✅ Completed |
 | Add a narrated Slidev and TopoLoop deployment walkthrough before the OpenShell CLI demonstration | ✅ Delivered |
 | Save the editable OpenShell video sources and rebuild instructions | ✅ Complete |
+| Add the advisory demo comprehension reviewer and test edits against the OpenShell report | ✅ Implemented |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

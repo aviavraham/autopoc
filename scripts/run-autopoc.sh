@@ -190,6 +190,24 @@ spec:
             # Path to the mounted SA credentials file
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: "/etc/autopoc/google-sa/credentials.json"
+            - name: AUTOPOC_REVIEW_PROVIDER
+              valueFrom:
+                secretKeyRef:
+                  name: autopoc-credentials
+                  key: AUTOPOC_REVIEW_PROVIDER
+                  optional: true
+            - name: AUTOPOC_REVIEW_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: autopoc-credentials
+                  key: AUTOPOC_REVIEW_MODEL
+                  optional: true
+            - name: AUTOPOC_ENMAAS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: autopoc-credentials
+                  key: AUTOPOC_ENMAAS_API_KEY
+                  optional: true
             - name: LLM_BASE_URL
               valueFrom:
                 secretKeyRef:

@@ -170,6 +170,13 @@ feature_demo:
     sha256: ""
     url: ""                   # Only after verified publication
 
+# Private advisory comprehension review of the final demo and canonical report
+demo_review:
+  status: ""                  # complete | incomplete
+  path: ""                    # Private, content-addressed review.json
+  verdict: ""                 # clear | needs edits | misleading, when complete
+  reason: ""                  # Failure stage, when incomplete
+
 # Phase 10: PoC Report
 poc_report:
   status: "pending"

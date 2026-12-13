@@ -12,7 +12,20 @@
 # Same digest-pinned binaries and notices as the executive renderer.
 FROM docker.io/mwader/static-ffmpeg@sha256:d9b22f65c2049d73bf8ae556bb4c5c7d45e9fb85939d87951ed98f22b0f19105 AS ffmpeg
 FROM ghcr.io/astral-sh/uv:0.9.5 AS uv
+FROM registry.access.redhat.com/ubi9/ubi:latest AS whisper
+RUN dnf install -y cmake gcc-c++ make && dnf clean all
+WORKDIR /build
+ARG WHISPER_COMMIT=4979e04f5dcaccb36057e059bbaed8a2f5288315
+RUN curl -fsSL "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/${WHISPER_COMMIT}" | tar xz --strip-components=1 && \
+    cmake -S . -B build -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF && \
+    cmake --build build --target whisper-cli -j 2 && \
+    curl -fsSL https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin -o ggml-base.en.bin && \
+    echo 'a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  ggml-base.en.bin' | sha256sum -c -
+
 FROM registry.access.redhat.com/ubi9/python-312:latest
+COPY --from=whisper /build/build/bin/whisper-cli /usr/local/bin/
+COPY --from=whisper /build/ggml-base.en.bin /opt/autopoc-whisper/
+COPY --from=whisper /build/LICENSE /usr/share/licenses/autopoc-whisper/
 
 LABEL io.k8s.description="AutoPoC — OpenCode-driven PoC pipeline for OpenShift AI" \
       io.openshift.tags="autopoc,opencode,ai-agent" \

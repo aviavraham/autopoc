@@ -904,9 +904,28 @@ def test_narrated_demo_is_published_and_linked_only_when_reviewed(
         return original(repo, run_id, kind, files, **kwargs)
 
     monkeypatch.setattr(cluster, "publish_artifacts", capture_report)
-    reconciled = cluster.reconcile_outputs(source, "run-1", None, drive)
+    reviewed = []
+
+    def review_final(path, *, rendered_report, rendered_video, run_id, video_digest):
+        reviewed.append(
+            (path, rendered_report.read_bytes(), rendered_video.read_bytes(), run_id, video_digest)
+        )
+        # A reviewer outage must leave the published artifacts and report available.
+        raise OSError("review storage unavailable")
+
+    monkeypatch.setattr("autopoc.demo_review.review_run", review_final)
+    reconciled = cluster.reconcile_outputs(source, "run-1", state_path, drive)
     assert reconciled["status"] == "complete"
     assert f"- [Narrated use-case video]({demo_link})" in reports[-1]
+    assert reviewed == [
+        (
+            state_path,
+            (run / "report.md").read_bytes(),
+            canonical if worker else b"demo",
+            "run-1",
+            published["artifacts"]["demo"]["sha256"],
+        )
+    ]
 
 
 def test_linked_report_adds_narrated_cut_to_live_recording_section():

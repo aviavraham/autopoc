@@ -31,6 +31,7 @@ every remaining phase, including the blog.
 ## Before You Start
 
 1. **Read the state file** if it exists: `$AUTOPOC_WORK_DIR/poc-state.yaml` (default work dir: `/workspace` in pods, `/tmp/autopoc` locally). If a state file exists with completed phases, resume from the last incomplete phase.
+   If the canonical report and final standalone demo exist, run `autopoc-tools demo-review --state "$WORK_DIR/poc-state.yaml"` to recover their advisory review.
    First reconcile any independent executive checkpoint following
    `references/executive-summary.md`, even if report/blog already completed.
 
@@ -864,6 +865,12 @@ available until the report containing the demo outcome is published.
    replacing only a delimited generated-links block; publish that new file as a
    report revision with `--head report --head executive` to update both pointers
    atomically. The blog writer preserves all report revisions.
+
+   Once the canonical report and final standalone demo are available, run
+   `autopoc-tools demo-review --state "$WORK_DIR/poc-state.yaml"` following the
+   `demo-review` skill. This advisory command saves a private comprehension
+   review. Retry an incomplete review on resume when its inputs are available.
+   A final demo delivered by the executive renderer is reviewed during reconciliation.
 
 8. Collect and verify the original run evidence without rerunning tests:
    ```bash

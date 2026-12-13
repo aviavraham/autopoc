@@ -310,6 +310,7 @@ def cmd_google_drive_upload(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     from autopoc.artifacts import register_artifact_commands
     from autopoc.capture import register_capture_commands
+    from autopoc.demo_review import register_demo_review
     from autopoc.evidence import register_evidence_commands
     from autopoc.executive_cluster import register_cluster_commands
     from autopoc.executive_render import register_cli
@@ -326,6 +327,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_cli(sub)
     register_cluster_commands(sub)
     register_feature_demo_commands(sub)
+    register_demo_review(sub)
 
     # llm-proxy
     p = sub.add_parser("llm-proxy", help="Resolve LLM env vars via OGX proxy")
