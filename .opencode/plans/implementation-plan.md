@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | Fresh narrated OpenShell recording verified on OpenShift. Shared image rollout and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | Fresh OpenShell recording verified on OpenShift and extended narrated edit delivered. Shared image rollout and Drive publication validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Verified fresh OpenShell chapter footage and narration in an isolated worker. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified fresh OpenShell footage and delivered the extended walkthrough. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2102,6 +2102,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Retry failed captures explicitly and retain their history and logs | ✅ Implemented locally |
 | Use the worker’s verified narrated MP4 and Drive link in the executive presentation | ✅ Implemented locally |
 | Record the December 9 OpenShell scenario on the retained deployment using the updated recorder | ✅ Verified on OpenShift |
+| Deliver the extended OpenShell walkthrough with an OpenShift AI introduction, slower use cases and a Red Hat Q&A close | ✅ Completed |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2225,3 +2226,16 @@ The local deliverable is `openshell-live-demo-2026-12-13-0d788eac.mp4`.
 FFmpeg decoded the 63.48-second file. It contains 1280×720 H.264 video and
 AAC audio with six timed narration cues. The local SHA-256 matched the worker
 output at `0d788eac67fcb95e7b684693f2bd5ef782f817d7d41a9e6d5aedaf5d64a639ab`.
+
+### ✅ Deliver the extended OpenShell walkthrough
+
+The 5:02 edit uses the verified December 13 footage from the December 9 deployment.
+A 66-second opening explains the purpose of the project, its relevance to agent
+tool execution on OpenShift AI and the path from the client to a sandbox pod.
+The three use cases are narrated separately, with time to read the observed
+results. The closing page adapts slide 14 of the Red Hat standard presentation
+template, including its architectural photograph, for a thank-you and Q&A.
+
+The local file is `openshell-extended-walkthrough-c1e6223f.mp4`. Its six
+chapters cover the opening, the three use cases, pilot findings and Q&A.
+SHA-256: `c1e6223fda15fb5871ff1762e92452623339f4051fe902a2744fb7bbd8050b1d`.
