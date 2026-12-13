@@ -24,6 +24,8 @@ healthy endpoint alone is not a feature demonstration. The video can run up
 to five minutes and six use cases; give each use case enough time to show
 its result, and leave out minor features.
 
+Set `DEMO_TITLE` from the current project and the capability being demonstrated. The scenario, commands and expected results come from this run.
+
 ## Get the evaluation brief
 
 ```bash
@@ -118,7 +120,7 @@ off screen.
 python -m autopoc.cli_tools feature-demo-capture \\
   --state "$WORK_DIR/poc-state.yaml" --kind cli \\
   --script "$DEMO_SCRIPT" --storyboard "$DEMO_STORYBOARD" \\
-  --title "OpenShell sandboxes on OpenShift"
+  --title "$DEMO_TITLE"
 ```
 
 Read the JSON result. For a recoverable capture failure, inspect the private
@@ -195,7 +197,7 @@ recording, a "Watch the narrated version" link when the narrated
 cut was published, or the observed demo status. Do not invent a link. Finish
 report persistence before teardown.
 
-## First example — OpenShell
+## Validation example — OpenShell
 
 Use `feature-demo-examples/openshell.py` with
 `feature-demo-examples/openshell.storyboard.json` after a complete successful test

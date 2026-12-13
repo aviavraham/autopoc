@@ -138,31 +138,40 @@ def sample_times(video, duration, chapters):
 
 
 def frame(video, seconds):
-    data = _run(
-        [
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
-            "-ss",
-            str(seconds),
-            "-i",
-            video,
-            "-map",
-            "0:V:0",
-            "-frames:v",
-            "1",
-            "-c:v",
-            "mjpeg",
-            "-q:v",
-            "3",
-            "-threads",
-            "1",
-            "-f",
-            "image2pipe",
-            "-",
-        ]
-    ).stdout
+    ffmpeg = ["ffmpeg", "-nostdin", "-v", "error"]
+    jpeg = [
+        "-map",
+        "0:V:0",
+        "-frames:v",
+        "1",
+        "-c:v",
+        "mjpeg",
+        "-pix_fmt",
+        "yuvj420p",
+        "-q:v",
+        "3",
+        "-threads",
+        "1",
+        "-f",
+        "image2pipe",
+        "-",
+    ]
+    data = _run([*ffmpeg, "-ss", str(seconds), "-i", video, *jpeg]).stdout
+    if not data:
+        # A player holds the last frame until the container ends. Input seeking
+        # can return EOF inside that hold, especially in low-frame-rate WebM.
+        data = _run(
+            [
+                *ffmpeg,
+                "-i",
+                video,
+                "-ss",
+                str(seconds),
+                "-vf",
+                f"tpad=stop_mode=clone:stop_duration={seconds + 1}",
+                *jpeg,
+            ]
+        ).stdout
     if not data:
         raise ValueError(f"No decoded frame at {seconds:g}s")
     return data

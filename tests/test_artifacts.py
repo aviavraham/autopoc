@@ -226,3 +226,55 @@ def test_legacy_branch_reset_loses_report_and_links(repository, tmp_path):
     git(source, "commit", "-m", "blog")
     git(source, "push", "--force", "origin", "autopoc-artifacts")
     assert "poc-report.md" not in git(remote, "ls-tree", "--name-only", "autopoc-artifacts")
+
+
+def test_report_publication_automatically_reviews_current_project(
+    repository, tmp_path, capsys, monkeypatch
+):
+    from autopoc.cli_tools import build_parser
+    from tests.test_feature_demo import passing_state
+
+    project = "document-search"
+    state = passing_state()
+    state["project"]["name"] = project
+    report = tmp_path / "poc-report.md"
+    report.write_text("# Document search\nA query returns ranked documents.")
+    video = tmp_path / "demo.webm"
+    video.write_bytes(b"recording")
+    digest = hashlib.sha256(video.read_bytes()).hexdigest()
+    state["feature_demo"] = {
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "status": "captured",
+        "kind": "ui",
+        "path": str(video),
+        "sha256": digest,
+        "reviewed_sha256": digest,
+    }
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps(state))
+
+    def review(path, media, output, **kwargs):
+        assert path == report and media == video and kwargs["expected_video"] == digest
+        return {"status": "complete", "verdict": "needs edits", "path": str(output / "review.json")}
+
+    monkeypatch.setattr("autopoc.demo_review.review_demo", review)
+    args = build_parser().parse_args(
+        [
+            "artifact-publish",
+            "--repo",
+            str(repository[0]),
+            "--run-id",
+            "run-1",
+            "--kind",
+            "report",
+            "--state",
+            str(state_path),
+            "--file",
+            f"poc-report.md={report}",
+        ]
+    )
+    args.func(args)
+    published = json.loads(capsys.readouterr().out)
+    assert published["commit"] and published["demo_review"]["verdict"] == "needs edits"
+    assert json.loads(state_path.read_text())["demo_review"] == published["demo_review"]

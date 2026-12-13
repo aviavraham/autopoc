@@ -72,20 +72,7 @@ script.
    Log which services are healthy. This information feeds into the test
    script generation in Phase 2.
 
-4. **Look for existing PoC artifacts on GitHub** (optional context):
-   If `GITHUB_TOKEN` and `GITHUB_ORG` are available, check for the fork repo's
-   `autopoc-artifacts` branch which may contain the PoC report, test script,
-   and blog post:
-   ```bash
-   # Check if the fork repo and artifacts branch exist
-   gh api repos/<org>/<project-name>/branches/autopoc-artifacts --jq .name 2>/dev/null
-   ```
-   If available, fetch the PoC report and/or test script for narrative context:
-   ```bash
-   curl -sS https://raw.githubusercontent.com/<org>/<project-name>/autopoc-artifacts/poc-report.md
-   curl -sS https://raw.githubusercontent.com/<org>/<project-name>/autopoc-artifacts/poc_test.py
-   ```
-   This is optional — the recording works without it.
+4. Use the current project's deployment, components and observed test scenarios to choose what to demonstrate. The recorder launcher resolves the matching report separately for the independent reviewer.
 
 5. **Verify required environment variables:**
    - `OPENSHIFT_CONSOLE_URL` — console URL (injected by `record-demo.sh`).
@@ -303,6 +290,10 @@ If upload fails:
    ```
 
 ---
+
+## Review the finished video
+
+The recorder Job runs the project-independent reviewer after the recording agent exits. If you invoked the skill directly and `AUTOPOC_RECORDER_AUTOREVIEW` is unset, run `python -m autopoc.recorder_review` after recording and upload. Include its JSON receipt in the result. Allow the comprehension review to finish even when upload was skipped. A missing or ambiguous report yields an incomplete review and preserves the recording.
 
 ## Environment Variables
 

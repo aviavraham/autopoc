@@ -416,7 +416,14 @@ def review_run(
     demo = _current_demo(state)
     # Prefer the final voice-over. An explicit on-demand input can be intentionally silent.
     cut = demo.get("narrated") or {}
-    if not cut.get("path") and demo.get("status") == "published":
+    if not cut.get("path") and (
+        demo.get("status") == "published"
+        or (
+            demo.get("status") == "captured"
+            and demo.get("reviewed_sha256")
+            and demo["reviewed_sha256"] == demo.get("sha256")
+        )
+    ):
         cut = demo
     report_path = rendered_report or report_info.get("canonical_report_path")
     video_path = rendered_video or cut.get("path")
@@ -437,6 +444,17 @@ def review_run(
     latest["demo_review"] = result
     _write(state_path, latest)
     return result
+
+
+def review_published_demo(state_path: Path, **inputs) -> dict:
+    """Keep publication successful even if review storage or input resolution fails."""
+    try:
+        return review_run(state_path, **inputs)
+    except Exception:
+        return {
+            "status": "incomplete",
+            "reason": "Could not complete the advisory review. Check run state and private review storage.",
+        }
 
 
 def register_demo_review(subparsers):

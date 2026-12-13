@@ -854,7 +854,7 @@ available until the report containing the demo outcome is published.
    python -m autopoc.cli_tools feature-demo-link \
      --state "$WORK_DIR/poc-state.yaml" --report "$STAGING_DIR/poc-report.md"
    python -m autopoc.cli_tools artifact-publish \
-     --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind report \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind report --state "$WORK_DIR/poc-state.yaml" \
      --file "poc-report.md=$STAGING_DIR/poc-report.md"
    ```
 
@@ -866,11 +866,10 @@ available until the report containing the demo outcome is published.
    report revision with `--head report --head executive` to update both pointers
    atomically. The blog writer preserves all report revisions.
 
-   Once the canonical report and final standalone demo are available, run
-   `autopoc-tools demo-review --state "$WORK_DIR/poc-state.yaml"` following the
-   `demo-review` skill. This advisory command saves a private comprehension
-   review. Retry an incomplete review on resume when its inputs are available.
-   A final demo delivered by the executive renderer is reviewed during reconciliation.
+   Read the `demo_review` receipt returned by report publication. Publication
+   invokes the same reviewer for CLI and UI recordings from the current run.
+   Retry an incomplete review on resume when its inputs become available.
+   Reconciliation reviews the final cut if the executive renderer produces one.
 
 8. Collect and verify the original run evidence without rerunning tests:
    ```bash

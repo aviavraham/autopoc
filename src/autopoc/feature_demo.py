@@ -484,7 +484,10 @@ def publish(state_path: Path, state: dict, reviewed_sha256: str) -> dict:
         return demo
     if demo.get("status") != "captured":
         return {"status": "skipped", "reason": "No verified recording for this execution"}
-    return _upload(state_path, state, demo, _reviewed_clip(demo, reviewed_sha256))
+    clip = _reviewed_clip(demo, reviewed_sha256)
+    demo["reviewed_sha256"] = reviewed_sha256
+    _write(state_path, state)
+    return _upload(state_path, state, demo, clip)
 
 
 def narrate(state_path: Path, state: dict, reviewed_sha256: str, cues_path: Path) -> dict:

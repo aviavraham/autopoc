@@ -103,7 +103,11 @@ example](.opencode/skills/run-poc/references/feature-demo.md).
 
 ### Review a finished demo
 
-AutoPoC reviews the final standalone video when its matching report is ready. For a local edit, run:
+AutoPoC compares each project's finished demo with that run's PoC report. Report publication triggers the review for a pipeline-generated CLI or UI demo. Renderer reconciliation reviews a later final cut. The standalone recorder Job runs the same reviewer after recording and upload.
+
+For standalone recording, `scripts/record-demo.sh PROJECT` resolves the report from the configured project's artifact branch if it contains a single run. With multiple runs, use `--run-id ID`. For any fork provider, you can supply an existing Secret containing the matching `poc-report.md` with `--report-secret NAME`. The Job logs the verdict or an incomplete reason. Pass `--work-pvc NAME` to retain the video and private editing feedback after the Job exits.
+
+For an edited video, run:
 
 ```bash
 autopoc-tools demo-review --report poc-report.md --video final-demo.mp4 --output-dir private-reviews

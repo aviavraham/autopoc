@@ -799,22 +799,24 @@ def reconcile_outputs(repo: Path, run_id: str, state_path: Path | None, drive) -
             _persist(repo, checkpoint)
             update_state()
             if "demo" in artifacts and state_path is not None:
-                from autopoc.demo_review import review_run
+                from autopoc.demo_review import review_published_demo
 
                 try:
                     report.write_text(canonical)
-                    review_run(
+                    review = review_published_demo(
                         state_path,
                         rendered_report=report,
                         rendered_video=temporary / ARTIFACTS["demo"],
                         run_id=run_id,
                         video_digest=artifacts["demo"]["sha256"],
                     )
-                except Exception:
-                    # The report and artifacts are published. Review storage or runtime
-                    # can recover on the next reconciliation.
+                    if review["status"] == "incomplete":
+                        logging.getLogger(__name__).warning(
+                            "Advisory demo review incomplete for %s", run_id
+                        )
+                except OSError:
                     logging.getLogger(__name__).warning(
-                        "Advisory demo review unavailable for %s", run_id
+                        "Advisory demo review storage unavailable for %s", run_id
                     )
     return checkpoint
 

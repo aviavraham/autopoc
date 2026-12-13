@@ -201,12 +201,25 @@ def _command(args: argparse.Namespace) -> None:
     except ArtifactError as error:
         print(str(error), file=sys.stderr)
         raise SystemExit(1) from None
+    if args.state and args.kind == "report" and "poc-report.md" in files:
+        from autopoc.demo_review import review_published_demo
+
+        result["demo_review"] = review_published_demo(
+            args.state,
+            rendered_report=files["poc-report.md"],
+            run_id=args.run_id,
+        )
     print(json.dumps(result, sort_keys=True))
 
 
 def register_artifact_commands(subparsers: Any) -> None:
     """Register the publication CLI without importing the main dispatcher."""
     parser = subparsers.add_parser("artifact-publish", help="Append sanitized artifacts to Git")
+    parser.add_argument(
+        "--state",
+        type=Path,
+        help="Run state for advisory review after canonical report publication",
+    )
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--kind", required=True)

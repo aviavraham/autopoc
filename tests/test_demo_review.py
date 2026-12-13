@@ -209,7 +209,7 @@ def test_real_media_sampling_and_muted_soundtrack(tmp_path):
             "-f",
             "lavfi",
             "-i",
-            "color=white:s=320x180:d=1",
+            "color=white:s=320x180:r=2:d=1",
             "-f",
             "lavfi",
             "-i",
