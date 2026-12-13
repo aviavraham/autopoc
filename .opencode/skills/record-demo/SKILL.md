@@ -229,6 +229,10 @@ If the recording script fails:
 
 ---
 
+## Review and revise the recording
+
+When `AUTOPOC_RECORDER_AUTOREVIEW=1`, the launcher owns refinement and final upload. Finish the recording, report its location, and return. Skip the agent's upload below. For direct skill invocation, run `python -m autopoc.recorder_review` before upload. The independent review gives the generator timestamped edits. Accepted changes replace `demo.webm` before delivery. Read the receipt for the verdict and outstanding capture needs.
+
 ## Phase 4: Upload ✦ NON-BLOCKING
 
 **Goal:** Upload the recorded video to Google Drive.
@@ -290,10 +294,6 @@ If upload fails:
    ```
 
 ---
-
-## Review the finished video
-
-The recorder Job runs the project-independent reviewer after the recording agent exits. If you invoked the skill directly and `AUTOPOC_RECORDER_AUTOREVIEW` is unset, run `python -m autopoc.recorder_review` after recording and upload. Include its JSON receipt in the result. Allow the comprehension review to finish even when upload was skipped. A missing or ambiguous report yields an incomplete review and preserves the recording.
 
 ## Environment Variables
 

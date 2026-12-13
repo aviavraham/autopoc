@@ -103,17 +103,18 @@ example](.opencode/skills/run-poc/references/feature-demo.md).
 
 ### Review a finished demo
 
-AutoPoC compares each project's finished demo with that run's PoC report. Report publication triggers the review for a pipeline-generated CLI or UI demo. Renderer reconciliation reviews a later final cut. The standalone recorder Job runs the same reviewer after recording and upload.
+AutoPoC compares each generated CLI or UI demo with its run’s PoC report before uploading the video. The generator receives the verdict and timestamped findings, makes up to two editing passes, and submits each candidate to a fresh viewing pass. A verified improvement replaces the draft at the same filename. The standalone recorder uses the same workflow. If the reviewer is unavailable or an edit fails to improve the demo, the last verified cut or the original capture remains available for publication. Renderer reconciliation can also inspect a subsequently rendered file.
 
 For standalone recording, `scripts/record-demo.sh PROJECT` resolves the report from the configured project's artifact branch if it contains a single run. With multiple runs, use `--run-id ID`. For any fork provider, you can supply an existing Secret containing the matching `poc-report.md` with `--report-secret NAME`. The Job logs the verdict or an incomplete reason. Pass `--work-pvc NAME` to retain the video and private editing feedback after the Job exits.
 
-For an edited video, run:
+To inspect a finished video or apply feedback to an editable video, use the corresponding command.
 
 ```bash
 autopoc-tools demo-review --report poc-report.md --video final-demo.mp4 --output-dir private-reviews
+autopoc-tools demo-refine --report poc-report.md --video editable-demo.mp4 --output-dir private-reviews
 ```
 
-Open `review.md` beside the returned JSON path to see the viewer's account, evidence at specific times and suggested edits. The review uses English speech recognition from the actual soundtrack and a local or on-cluster vision model by default. An opt-in Red Hat EnMaaS provider supports Claude Opus. See the [demo reviewer skill](.opencode/skills/demo-review/SKILL.md) for configuration.
+The refinement receipt links to a private journal with the proposed edits, their acceptance and any shots that require new capture. Open `review.md` beside the returned review JSON path to see the viewer's account, evidence at specific times and suggested edits. The review uses English speech recognition from the actual soundtrack and a local or on-cluster vision model by default. An opt-in Red Hat EnMaaS provider supports Claude Opus. See the [demo reviewer skill](.opencode/skills/demo-review/SKILL.md) for configuration.
 
 ## Available Skills
 

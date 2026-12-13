@@ -847,7 +847,7 @@ available until the report containing the demo outcome is published.
    vale --output=JSON "$WORK_DIR/repos/$PROJECT_NAME/poc-report.md" 2>/dev/null || true
    ```
 
-6. Finalize the canonical pre-link report snapshot outside the checkout, then publish:
+6. Stage the report outside the checkout. Run `feature-demo-link` to return its findings to the generator, independently review the revised cut and link the one selected video. Allow time for local transcription and the editing passes. Then publish the canonical snapshot.
    ```bash
    cd "$WORK_DIR/repos/$PROJECT_NAME"
    cp "poc-report.md" "$STAGING_DIR/poc-report.md"

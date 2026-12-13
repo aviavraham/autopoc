@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Integrated comprehension review into report publication and standalone recording. Shared image rollout and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. Shared image rollout and Drive publication validation pending |
 
 ## Architecture
 
@@ -2107,6 +2107,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Save the editable OpenShell video sources and rebuild instructions | ✅ Complete |
 | Add the advisory demo comprehension reviewer and test edits against the OpenShell report | ✅ Implemented |
 | Integrate project-independent review into report publication and standalone recording | ✅ Implemented |
+| Feed reviewer findings into demo editing and deliver the independently improved cut at the original filename | ✅ Implemented and verified locally |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2288,3 +2289,9 @@ the completed private review.
 ### ✅ Integrate review into project-independent demo generation
 
 The worker reviews its own run at canonical report publication. The standalone recorder reviews the final WebM after capture using a matching run report from the artifact branch or a mounted Secret. An Omnigent login-screen fixture exercised the same finalizer and received editing feedback from EnMaaS. OpenShell remains a validation example.
+
+### ✅ Refine the generated demo using the independent verdict
+
+Both generation paths feed the run’s report, timestamps and viewer findings to the editor before upload. Up to two attempts can extend actual footage or add a report-backed explanation. Each candidate goes through a fresh viewing pass. Only a verified improvement replaces the delivered file. The private journal records decisions and missing shots. An EnMaaS trial with a synthetic local queue counter corrected a false multi-region claim and moved the verdict from misleading to needs edits. The outstanding issue requires live footage of the removal. Image rollout and end-to-end Drive verification remain pending.
+
+The independent Omnigent trial reviewer accepted added project, deployment and scope explanations while identifying missing live evidence. Local verification passed 707 Python tests and 122 renderer tests, with 4 and 15 skipped respectively.

@@ -365,6 +365,8 @@ tested compatible image digest. Schema/template/policy is exactly (3,4,2);
 scene-plan schema remains 2. Legacy (1,1,1), (1,2,1), (2,3,1) seals recover with
 their saved bytes and original image pins.
 
+For runs with a `feature_demo.final_cut`, use the selected worker publication. For a voiced cut, seal the reviewed source capture and its original cues, supply the run state at dispatch, and let the renderer reuse the exact published MP4. If that improved MP4 is unavailable, restore it or seal the slides alone. For a silent final cut, omit new narration cues and use the selected clip as recorded.
+
 When `feature_demo.status` is `published` for the current test execution,
 include its local clip as the last chapter of the executive video. Record the
 reviewed clip's `feature_demo_sha256` in `review.json` and add `--feature-demo

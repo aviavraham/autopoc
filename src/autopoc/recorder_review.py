@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from autopoc.artifacts import BRANCH, _identifier
-from autopoc.demo_review import review_demo
+from autopoc.demo_refine import refine
 
 
 def _github(project_repo: str, resource: str, *, raw=False) -> bytes:
@@ -58,7 +58,7 @@ def finish_recording(
     if not video.is_file():
         return {"status": "incomplete", "reason": "The recorder produced no final video"}
     if report is not None:
-        return review_demo(report, video, directory / "reviews")
+        return refine(report, video, directory / "reviews")
     if not owner:
         return {
             "status": "incomplete",
@@ -75,7 +75,7 @@ def finish_recording(
                 else "Could not read the run's report from its artifact branch"
             )
             return {"status": "incomplete", "reason": reason}
-        return review_demo(report, video, directory / "reviews")
+        return refine(report, video, directory / "reviews")
 
 
 def main():

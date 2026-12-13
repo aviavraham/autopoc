@@ -45,7 +45,7 @@ def test_recorded_projects_follow_their_immutable_report_head(tmp_path, monkeypa
         return {"status": "complete", "verdict": "clear"}
 
     monkeypatch.setattr(recorder, "_github", github)
-    monkeypatch.setattr(recorder, "review_demo", review)
+    monkeypatch.setattr(recorder, "refine", review)
     assert recorder.finish_recording(directory, project, None, "team", "")["status"] == "complete"
     mounted = tmp_path / "from-gitlab.md"
     mounted.write_bytes(report)

@@ -117,9 +117,9 @@ off screen.
   within five minutes.
 
 ```bash
-python -m autopoc.cli_tools feature-demo-capture \\
-  --state "$WORK_DIR/poc-state.yaml" --kind cli \\
-  --script "$DEMO_SCRIPT" --storyboard "$DEMO_STORYBOARD" \\
+python -m autopoc.cli_tools feature-demo-capture \
+  --state "$WORK_DIR/poc-state.yaml" --kind cli \
+  --script "$DEMO_SCRIPT" --storyboard "$DEMO_STORYBOARD" \
   --title "$DEMO_TITLE"
 ```
 
@@ -149,11 +149,11 @@ private and report that publication was withheld. On success, pass the
 SHA-256 from the review command for the exact inspected clip:
 
 ```bash
-timeout 90s python -m autopoc.cli_tools feature-demo-publish \\
+timeout 90s python -m autopoc.cli_tools feature-demo-publish --draft \
   --state "$WORK_DIR/poc-state.yaml" --reviewed-sha256 "$REVIEWED_SHA256"
 ```
 
-The clip goes only to the authorized artifact folder configured through
+The draft stays local. Finalization uploads the selected video to the authorized artifact folder configured through
 `AUTOPOC_EXECUTIVE_FOLDER_ID` or `GOOGLE_DOCS_FOLDER_ID` with
 `AUTOPOC_SHEET_CREDENTIALS`. Never change its Drive sharing. Only people the
 folder owner granted access can open the returned URL, so it may appear in a
@@ -162,7 +162,7 @@ report can describe the outcome but cannot link an ephemeral file.
 
 ## Narrate the reviewed clip
 
-Right after publishing, give the same reviewed clip a voice-over. Write a
+After approving the local capture, generate its draft voice-over. Write a
 private `narration.json` outside the source checkout: an array of cues such as
 `{"at": 0.25, "text": "Agents can now run code safely, each task in its own
 sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
@@ -178,24 +178,16 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
 - Claim only what the evaluation and the live run support.
 
 ```bash
-timeout 900s python -m autopoc.cli_tools feature-demo-narrate \\
-  --state "$WORK_DIR/poc-state.yaml" --reviewed-sha256 "$REVIEWED_SHA256" \\
+timeout 900s python -m autopoc.cli_tools feature-demo-narrate --draft \
+  --state "$WORK_DIR/poc-state.yaml" --reviewed-sha256 "$REVIEWED_SHA256" \
   --cues "$DEMO_NARRATION"
 ```
 
-The command adds the offline Heart voice, saves the
-narrated MP4 next to the clip and publishes it to the same Drive folder. If it
-returns `failed` with a reason to shorten or move cues, fix the cues and run it
-again; the silent recording stays published either way. Keep the same cues for
-the executive presentation's final chapter; see `executive-narration.md`.
+The command saves the narrated draft locally. Shorten overlapping cues and retry if narration fails. Keep the capture and cues for the executive assembly.
 
-## Link the report
+## Finalize and link the report
 
-Before publishing the canonical report, call `feature-demo-link` using its
-final staged path. That command adds the verified durable URL of the silent
-recording, a "Watch the narrated version" link when the narrated
-cut was published, or the observed demo status. Do not invent a link. Finish
-report persistence before teardown.
+Pass the staged project report to `feature-demo-link`. It reviews the narrated draft (or the approved silent capture), gives the findings to the generator, and independently checks each revised candidate. An improved cut atomically replaces the draft at its existing filename. Only the selected video is uploaded to the configured private folder. The returned review and feedback journal are private. Finish report persistence before teardown.
 
 ## Validation example — OpenShell
 

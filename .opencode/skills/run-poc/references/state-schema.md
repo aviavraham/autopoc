@@ -162,6 +162,14 @@ feature_demo:
   previous_attempts: []       # Failed capture records retained on explicit retry
   sha256: ""
   url: ""                     # Only after verified publication
+  reviewed_sha256: ""         # Visually approved capture
+  defer_publication: false    # Generator is waiting for the report before uploading
+  final_cut:                  # Single selected deliverable
+    path: ""
+    sha256: ""
+    voiced: false
+    status: ""                # generated | published
+    review: {}                # Final review receipt, including any feedback journal
   narrated:                   # Voice-over of the reviewed clip
     status: ""                # generated | failed | published
     reason: ""                # Why narration failed, e.g. cues too long
@@ -176,6 +184,8 @@ demo_review:
   path: ""                    # Private, content-addressed review.json
   verdict: ""                 # clear | needs edits | misleading, when complete
   reason: ""                  # Failure stage, when incomplete
+  refinement: ""              # already clear | improved | no verified improvement
+  feedback: ""                # Private edit decisions and requested footage, when present
 
 # Phase 10: PoC Report
 poc_report:

@@ -201,15 +201,19 @@ def watch(reviewer, video, times, transcript, duration):
     return {"account": account.model_dump(), "windows": windows}
 
 
-def _compare(reviewer, report, viewer, correction):
-    # Generated publication blocks describe an earlier cut and its Drive links.
-    # The report's deployment and validation sections describe the PoC itself.
-    report = re.sub(
+def report_content(report: str) -> str:
+    return re.sub(
         r"<!-- autopoc-(feature-demo|executive):start -->.*?<!-- autopoc-\1:end -->",
         "",
         report,
         flags=re.DOTALL,
-    )
+    ).strip()
+
+
+def _compare(reviewer, report, viewer, correction):
+    # Generated publication blocks describe an earlier cut and its Drive links.
+    # The report's deployment and validation sections describe the PoC itself.
+    report = report_content(report)
     headings = re.findall(r"^#{1,6}\s+(.+?)\s*$", report, re.MULTILINE) or ["Report"]
     review = reviewer.ask(
         "Compare the frozen viewer account and observation windows with the PoC findings. "
@@ -427,6 +431,30 @@ def review_run(
         cut = demo
     report_path = rendered_report or report_info.get("canonical_report_path")
     video_path = rendered_video or cut.get("path")
+    final = demo.get("final_cut") or {}
+    saved = final.get("review") or {}
+    if (
+        report_path
+        and video_path
+        and final.get("report_content_sha256")
+        and Path(report_path).is_file()
+        and Path(video_path).is_file()
+        and Path(saved.get("path", "")).is_file()
+        and saved.get("status") == "complete"
+        and hashlib.sha256(report_content(Path(report_path).read_text()).encode()).hexdigest()
+        == final["report_content_sha256"]
+        and sha(Path(video_path)) == final.get("sha256")
+        and (not video_digest or video_digest == final["sha256"])
+    ):
+        stored = json.loads(Path(saved["path"]).read_text())
+        provider, model = model_identity()
+        if (
+            stored.get("model") == model
+            and stored.get("provider") == provider
+            and stored.get("reviewer_version") == VERSION
+            and stored.get("sha256", {}).get("video") == final["sha256"]
+        ):
+            return saved
     result = review_demo(
         Path(report_path) if report_path else None,
         Path(video_path) if video_path else None,
@@ -450,7 +478,7 @@ def review_published_demo(state_path: Path, **inputs) -> dict:
     """Keep publication successful even if review storage or input resolution fails."""
     try:
         return review_run(state_path, **inputs)
-    except Exception:
+    except Exception:  # noqa: BLE001 - review failures must not undo publication
         return {
             "status": "incomplete",
             "reason": "Could not complete the advisory review. Check run state and private review storage.",

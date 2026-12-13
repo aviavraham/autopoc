@@ -22,7 +22,7 @@ from pathlib import Path
 from autopoc.artifacts import _git, _identifier, publish_artifacts
 from autopoc.executive_inputs import MAX_BYTES, verify_inputs
 from autopoc.executive_policy import artifact_limit, render_policy, saved_policy
-from autopoc.feature_demo import add_narrated_link, published_voiceover
+from autopoc.feature_demo import _current_demo, add_narrated_link, published_voiceover
 
 ARTIFACTS = {
     "source": "executable-source.zip",
@@ -156,14 +156,12 @@ def _descriptor(checkpoint: dict) -> dict:
 def _publication_slots(validated: dict, state_path: Path | None, folder_id: str, drive) -> dict:
     """Reserve journal IDs and bind a matching published worker video to its original ID."""
     worker_demo = None
-    if validated.get("feature_demo_narration") and state_path and state_path.is_file():
+    if validated.get("feature_demo_sha256") and state_path and state_path.is_file():
         import yaml
-
         from googleapiclient.errors import HttpError
 
-        worker_demo = published_voiceover(
-            yaml.safe_load(state_path.read_text()) or {}, validated, folder_id
-        )
+        state = yaml.safe_load(state_path.read_text()) or {}
+        worker_demo = published_voiceover(state, validated, folder_id)
         if worker_demo:
             # Select the worker file only if its exact published bytes remain available.
             with tempfile.TemporaryDirectory(prefix="autopoc-worker-demo-") as directory:
@@ -178,6 +176,25 @@ def _publication_slots(validated: dict, state_path: Path | None, folder_id: str,
                     if exc.resp.status != 404:
                         raise
                     worker_demo = None
+        demo = _current_demo(state)
+        final = demo.get("final_cut") or {}
+        if (
+            demo.get("run_id") == validated["run_id"]
+            and final.get("review", {}).get("refinement") == "improved"
+            and (
+                (final.get("voiced") and not worker_demo)
+                or (
+                    not final.get("voiced")
+                    and (
+                        validated.get("feature_demo_narration")
+                        or final["sha256"] != validated["feature_demo_sha256"]
+                    )
+                )
+            )
+        ):
+            raise ValueError(
+                "Restore the selected final demo or seal the executive slides without the feature clip"
+            )
     slots = {}
     for kind in _kinds(validated):
         slot = (
