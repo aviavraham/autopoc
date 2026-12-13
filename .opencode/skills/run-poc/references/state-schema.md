@@ -157,12 +157,15 @@ feature_demo:
       criterion: ""           # Active strategy evaluation criterion it supports
       value: ""               # What the use case brings to OpenShift or the business
   path: ""                    # Private local WebM; never a report URL
-  timeline: ""                # Private measured card and command times (seconds)
+  timeline: ""                # Private card, chapter-bound step and command times
+  capture_log: ""             # Private log for this attempt
+  previous_attempts: []       # Failed capture records retained on explicit retry
   sha256: ""
   url: ""                     # Only after verified publication
   narrated:                   # Voice-over of the reviewed clip
     status: ""                # generated | failed | published
     reason: ""                # Why narration failed, e.g. cues too long
+    cues: []                  # Reviewed timed cues used to generate this exact cut
     path: ""                  # Private local MP4
     sha256: ""
     url: ""                   # Only after verified publication

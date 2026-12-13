@@ -428,7 +428,7 @@ def test_narrated_policy_is_durable_before_upload_and_survives_late_completion(
 
         def render(sealed, output, **kwargs):
             render_calls.append(1)
-            assert kwargs == {"timeout": 3000}
+            assert kwargs["timeout"] == 3000 and kwargs.get("worker_demo") is None
             verified = verify_inputs(sealed)
             assert verified["visuals"] == expected["visuals"]
             assert derive_checks(verified["evidence_index"]) == expected_checks
@@ -779,8 +779,9 @@ def test_clip_bearing_render_inputs_stay_out_of_git(repository, tmp_path):
     )
 
 
+@pytest.mark.parametrize("publication", ["absent", "published", "deleted"])
 def test_narrated_demo_is_published_and_linked_only_when_reviewed(
-    repository, tmp_path, monkeypatch
+    repository, tmp_path, monkeypatch, publication
 ):
     import argparse
     from pathlib import Path
@@ -807,7 +808,51 @@ def test_narrated_demo_is_published_and_linked_only_when_reviewed(
         feature_demo_path=clip,
     )
     drive = Drive()
-    checkpoint = prepare_publication(source, sealed, "folder", drive)
+    from tests.test_feature_demo import passing_state
+
+    state = passing_state()
+    state_path = run / "state.json"
+    canonical = b"original worker MP4"
+    worker = publication == "published"
+    if publication != "absent":
+        drive.files["worker-file"] = canonical
+        state["feature_demo"] = {
+            "run_id": "run-1",
+            "execution_id": "exec-1",
+            "status": "published",
+            "sha256": approved["feature_demo_sha256"],
+            "narrated": {
+                "status": "published",
+                "drive_id": "worker-file",
+                "drive_folder": "folder",
+                "url": "https://drive.google.com/file/d/worker-file/view",
+                "sha256": hashlib.sha256(canonical).hexdigest(),
+                "cues": approved["feature_demo_narration"],
+            },
+        }
+    if publication == "deleted":
+        from googleapiclient.errors import HttpError
+        from httplib2 import Response
+
+        del drive.files["worker-file"]
+        download = drive.download_file
+
+        def download_remaining(file_id, *args, **kwargs):
+            if file_id == "worker-file":
+                raise HttpError(Response({"status": 404}), b"missing")
+            return download(file_id, *args, **kwargs)
+
+        monkeypatch.setattr(drive, "download_file", download_remaining)
+    state_path.write_text(json.dumps(state))
+    uploaded = []
+    upload = drive.upload_file_once
+
+    def track_upload(path, file_id, folder):
+        uploaded.append(file_id)
+        return upload(path, file_id, folder)
+
+    monkeypatch.setattr(drive, "upload_file_once", track_upload)
+    checkpoint = prepare_publication(source, sealed, "folder", drive, state_path=state_path)
     assert "demo" in checkpoint["slots"]
     # Inputs without reviewed demo narration never wait for a narrated cut.
     plain = tmp_path / "plain"
@@ -819,12 +864,17 @@ def test_narrated_demo_is_published_and_linked_only_when_reviewed(
         manifest = {"run_id": "run-1", "status": "generated_unpublished", "artifacts": {}}
         for kind, name in cluster.ARTIFACTS.items():
             if kind != "manifest":
-                (output / name).write_bytes(kind.encode())
+                raw = (
+                    kwargs["worker_demo"].read_bytes()
+                    if worker and kind == "demo"
+                    else kind.encode()
+                )
+                (output / name).write_bytes(raw)
                 manifest["artifacts"][kind] = {
                     "status": "generated_unpublished",
                     "path": name,
-                    "sha256": hashlib.sha256(kind.encode()).hexdigest(),
-                    "size": len(kind),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "size": len(raw),
                 }
         return manifest
 
@@ -839,6 +889,9 @@ def test_narrated_demo_is_published_and_linked_only_when_reviewed(
     published = cluster.render_remote(args, drive=drive)
     assert published["status"] == "outputs_published"
     demo_link = published["artifacts"]["demo"]["web_view_link"]
+    if worker:
+        assert demo_link == "https://drive.google.com/file/d/worker-file/view"
+        assert "worker-file" not in uploaded
     summary = drive.files[checkpoint["slots"]["summary"]["file_id"]].decode()
     assert f"- [Demo]({demo_link})" in summary
 

@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Implemented locally | Subtitle-free live demos with timed narration complete. OpenShift rollout pending |
+| Phase 11: Live feature demo | Implemented locally | Verified chapters, retryable capture and reuse of published narration complete. OpenShift rollout pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Subtitle-free OpenShift post-test recording, report link, optional executive chapter and OpenShell example. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Checked chapters, capture retries and one published narrated demo for the report and executive video. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2098,6 +2098,9 @@ merge, Drive publication or shared production activation is authorized here.
 | Base the use cases on AutoPoC's evaluation instead of tests | ✅ Implemented |
 | Publish the narrated use-case video and link it in the report | ✅ Implemented |
 | Remove on-screen step captions and the demo subtitle track | ✅ Implemented locally |
+| Require a completed step in every chapter and show its concrete benefit on the card | ✅ Implemented locally |
+| Retry failed captures explicitly and retain their history and logs | ✅ Implemented locally |
+| Use the worker’s verified narrated MP4 and Drive link in the executive presentation | ✅ Implemented locally |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2198,3 +2201,13 @@ captions use the brand neutrals and Red Hat Text.
 New recordings keep step labels in the private review timeline. The standalone
 MP4 contains video and narration. When the demo follows the executive slides,
 only the slide portion has subtitle cues.
+
+### ✅ Verify chapters, retain failed attempts and reuse the published demo
+
+Every chapter needs a completed step before the recorder advances. Its card
+shows the concrete benefit, and the report retains the evaluation criterion.
+An explicit retry gets a new capture directory and preserves the prior log.
+Dispatch matches the worker's MP4 to the run, source clip, cues and Drive
+folder, verifies its bytes, and keeps its original file ID through
+reconciliation. A local Chromium smoke recording exercised two CLI chapters
+and produced 18.64 seconds of footage. OpenShift rollout remains pending.

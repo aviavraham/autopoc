@@ -18,7 +18,7 @@ from shlex import join
 from typing import TYPE_CHECKING
 
 from autopoc.evidence import sanitize_text
-from autopoc.feature_demo import criterion_title, short_plain_text
+from autopoc.feature_demo import short_plain_text
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -74,7 +74,7 @@ _SHOW_CARD = """([layout, kicker, title, lines, footer, brand]) => {
   node(main, title, {font: `500 54px/1.15 ${display}`, margin: '16px 0 24px'});
   const closing = layout === 'closing';
   for (const line of closing ? [] : lines) node(main, line, {font: `400 26px/1.45 ${text}`});
-  node(main, footer, closing
+  if (footer) node(main, footer, closing
     ? {font: `500 30px/1.35 ${display}`, paddingLeft: '20px', borderLeft: '6px solid #ffffff'}
     : {font: `400 20px/1.4 ${text}`, marginTop: '32px'});
   if (closing) {
@@ -167,11 +167,20 @@ class Recorder:
         )
         self.page.evaluate(_HIDE_CARD)
 
+    def _finish_chapter(self) -> None:
+        if self._in_step:
+            raise ValueError("Finish the current step before leaving its chapter")
+        if self._next:
+            chapter = self.story["chapters"][self._next - 1]["id"]
+            if not any(e.get("chapter") == chapter and e["event"] == "step" for e in self.timeline):
+                raise ValueError(f"Chapter {chapter} needs a completed step")
+
     def chapter(self, chapter_id: str) -> None:
         """Introduce the next storyboard use case before the scenario performs it."""
         chapters = self.story["chapters"]
         if self._next >= len(chapters) or chapters[self._next]["id"] != chapter_id:
             raise ValueError("Scenario chapters must follow the storyboard order")
+        self._finish_chapter()
         chapter = chapters[self._next]
         self._next += 1
         self._card(
@@ -180,7 +189,7 @@ class Recorder:
             f"Use case {self._next} of {len(chapters)} · {chapter['capability']}",
             chapter["title"],
             [chapter["value"]],
-            f"Benefit: {criterion_title(chapter['criterion'])}",
+            "",
             CHAPTER_MS,
         )
         self._entered(chapter)
@@ -196,7 +205,8 @@ class Recorder:
             raise ValueError("Start a storyboard chapter before its first step")
         if self._in_step or not short_plain_text(caption, 80):
             raise ValueError("Step captions must be short plain text and not nested")
-        event = {"event": "step", "at": self._now(), "text": caption}
+        chapter = self.story["chapters"][self._next - 1]["id"]
+        event = {"event": "step", "chapter": chapter, "at": self._now(), "text": caption}
         self._in_step = True
         try:
             yield
@@ -211,6 +221,7 @@ class Recorder:
         chapters = self.story["chapters"]
         if self._next != len(chapters):
             raise ValueError("Scenario skipped storyboard chapters")
+        self._finish_chapter()
         lines = [f"✓ {chapter['title']}" for chapter in chapters]
         # The final card stays on screen so the clip ends on the takeaway.
         self._card(

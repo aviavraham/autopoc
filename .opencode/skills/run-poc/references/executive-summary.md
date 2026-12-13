@@ -171,8 +171,9 @@ When `feature_demo.status` is `published` for the current test execution,
 include its local clip as the last chapter of the executive video. Record the
 reviewed clip's `feature_demo_sha256` in `review.json` and add `--feature-demo
 "$FEATURE_DEMO_PATH"` to the seal command. Use a renderer digest that includes
-feature demo support. With reviewed demo narration, the renderer also publishes
-the narrated cut as the `demo` output and reconcile links it in the report.
+feature demo support. With reviewed demo narration, dispatch reuses a matching worker MP4 and its
+Drive link, or the renderer generates the narrated cut from the sealed cues.
+Reconcile links that same `demo` output in the report.
 Leave the option and hash out when the clip is unavailable or its combined size
 exceeds the sealed input limit. The standalone report link stays available. The
 renderer preserves the slide narration and captions, and keeps a valid slide

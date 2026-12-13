@@ -91,10 +91,11 @@ minutes presenting the project's major use cases through its CLI or browser
 UI, for product managers, CTO office stakeholders and business unit managers.
 The use cases, capabilities and benefits come from AutoPoC's evaluation of the
 project. On-screen cards frame the problem, each use case's benefit and the
-strategy fit. After review, the worker can add timed narration and link the
+strategy fit. Each chapter requires a completed step before the recorder marks
+it as demonstrated. After review, the worker can add timed narration and link the
 standalone video in the PoC report. New demo recordings have no step overlays
-or subtitle track. A compatible executive renderer can append the demo after
-the captioned slides.
+or subtitle track. The executive renderer can append the published demo after the
+captioned slides and reuse its Drive link.
 
 Use a vision-capable worker model and the configured private artifact folder
 for unattended review and publication. See the [recorder workflow and OpenShell

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -202,6 +203,36 @@ def _current_demo(state: dict) -> dict:
     return {}
 
 
+def published_voiceover(state: dict, verified: dict, folder: str) -> dict | None:
+    """Find the worker publication for the sealed run, clip and exact reviewed cues."""
+    demo = _current_demo(state)
+    narrated = demo.get("narrated") or {}
+    file_id = narrated.get("drive_id", "")
+    if (
+        not verified.get("feature_demo_narration")
+        or demo.get("run_id") != verified["run_id"]
+        or demo.get("sha256") != verified["feature_demo_sha256"]
+        or narrated.get("status") != "published"
+        or narrated.get("drive_folder") != folder
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", file_id)
+        or not re.fullmatch(r"[0-9a-f]{64}", narrated.get("sha256", ""))
+        or narrated.get("url") != f"https://drive.google.com/file/d/{file_id}/view"
+    ):
+        return None
+    cues = narrated.get("cues")
+    if cues is None and demo.get("path"):
+        # Older workers saved the reviewed cues beside the original capture.
+        try:
+            review = json.loads(Path(demo["path"]).with_name("narration.json").read_text())
+        except (OSError, ValueError):
+            return None
+        if isinstance(review, dict) and review.get("feature_demo_sha256") == demo["sha256"]:
+            cues = review.get("feature_demo_narration")
+    if cues != verified["feature_demo_narration"]:
+        return None
+    return {"file_id": file_id, "worker_sha256": narrated["sha256"]}
+
+
 def link_report(path: Path, state: dict) -> None:
     """Replace the generated block without changing report prose."""
     original = path.read_text()
@@ -271,10 +302,19 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
         return {"status": "skipped", "reason": "A complete passing test execution is required"}
     if previous := _current_demo(state):
         if previous["status"] == "in_progress":
-            # The CLI holds the state lock across capture, so the previous owner is gone.
+            # An orphaned recorder can outlive its worker. Its stdout keeps the
+            # log lock until it exits, even after the worker releases the state lock.
+            log = previous.get("capture_log")
+            if log and Path(log).is_file():
+                with Path(log).open("rb") as stream:
+                    try:
+                        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        return previous
             previous.update(status="failed", reason="Capture was interrupted")
             _write(state_path, state)
-        return previous
+        if previous["status"] != "failed" or not getattr(args, "retry", False):
+            return previous
 
     run_id = state["project"]["run_id"]
     execution_id = state["poc_execute"]["execution_id"]
@@ -316,12 +356,19 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
         "kind": args.kind,
         "chapters": storyboard["chapters"],
         "status": "in_progress",
+        "capture_log": str(directory / "capture.log"),
     }
+    if previous:
+        demo["previous_attempts"] = [
+            *previous.get("previous_attempts", []),
+            {k: v for k, v in previous.items() if k != "previous_attempts"},
+        ]
     state["feature_demo"] = demo
     _write(state_path, state)
     try:
         # Scenario output and browser diagnostics may contain private data.
         with (directory / "capture.log").open("wb") as logs:
+            fcntl.flock(logs, fcntl.LOCK_EX)
             process = subprocess.Popen(
                 [
                     sys.executable,
@@ -347,7 +394,11 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
                 raise ValueError("Feature demo timed out") from None
         _verify_clip(path, args.timeout + 5)
         timeline = directory / "timeline.json"
-        shown = [e.get("id") for e in json.loads(timeline.read_text()) if e["event"] == "chapter"]
+        events = json.loads(timeline.read_text())
+        shown = [e.get("id") for e in events if e["event"] == "chapter"]
+        completed = {e.get("chapter") for e in events if e["event"] == "step"}
+        if completed != set(shown):
+            raise ValueError("Every recorded chapter needs a completed step")
         if shown != [chapter["id"] for chapter in storyboard["chapters"]]:
             raise ValueError("Recorded chapters differ from the storyboard")
         demo.update(status="captured", path=str(path), sha256=_sha(path), timeline=str(timeline))
@@ -480,7 +531,12 @@ def narrate(state_path: Path, state: dict, reviewed_sha256: str, cues_path: Path
                 text=True,
                 timeout=900,
             )
-            narrated = {"status": "generated", "path": str(video), "sha256": _sha(video)}
+            narrated = {
+                "status": "generated",
+                "path": str(video),
+                "sha256": _sha(video),
+                "cues": cues,
+            }
         except subprocess.CalledProcessError as error:
             reason = (
                 "The narration is longer than the recorded action; shorten or move cues"
@@ -523,6 +579,7 @@ def register_feature_demo_commands(subparsers) -> None:
     runner.add_argument("--kind", choices=("cli", "ui"), required=True)
     runner.add_argument("--storyboard", type=Path, required=True)
     runner.add_argument("--title", required=True)
+    runner.add_argument("--retry", action="store_true", help="Retry a failed capture")
     runner.add_argument("--timeout", type=int, default=MAX_DEMO_SECONDS)
     briefer = subparsers.add_parser("feature-demo-brief")
     reviewer = subparsers.add_parser("feature-demo-review")

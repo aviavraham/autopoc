@@ -372,11 +372,12 @@ reviewed clip's `feature_demo_sha256` in `review.json` and add `--feature-demo
 timed demo narration. Put the cues already used by `feature-demo-narrate` (see
 `feature-demo.md`) in the same review as `feature_demo_narration`, an array of
 objects such as `{"at": 0.25, "text": "Agents can now run code safely, each
-task in its own sandbox."}`. Keep them in increasing time order. The narrated
-cut is normally already published by then; the executive presentation only
-adds the voiced clip to its video. The offline renderer also produces a standalone narrated
-`feature-demo.mp4`, even when the slide video fails, and publishes it to the
-configured Drive folder with the other executive outputs. Reconcile then adds a
+task in its own sandbox."}`. Keep them in increasing time order. Dispatch with the current run's
+`--state`. When the worker published the same reviewed clip and cues in the
+configured folder, dispatch verifies its MP4 and saves its existing Drive ID
+and hash. The renderer uses that video and audio in the final chapter. If
+there is no matching publication at dispatch, it voices the reviewed clip
+and publishes the standalone MP4. Reconcile then adds a
 "Narrated use-case video" link to the report's executive links and a "Watch the
 narrated version" link to its live recording section. If the
 narration fails, the renderer withholds the clip from the slide video and

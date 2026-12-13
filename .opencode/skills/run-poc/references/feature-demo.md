@@ -6,7 +6,8 @@ the original test capture is complete with exit code zero, and every scenario
 passed. The capture tool checks the recorded results and the OpenShift API.
 A failed or skipped demo leaves the PoC test verdict intact. If a resumed
 run finds `feature_demo.status: in_progress`, call capture again to mark
-the interrupted attempt failed and continue without playing it twice.
+the interrupted attempt failed. If its recorder is still running, capture
+returns its current status until it exits.
 
 The video is for product managers, CTO office stakeholders and business unit
 managers. They decide whether the project is worth investing in; they do not
@@ -76,7 +77,7 @@ field, black for use-case dividers, above a white band with the Red Hat
 logo. The opening card
 shows the title, the challenge, the solution and the strategy fit from the
 evaluation's strategy areas. Each use case card shows its capability, title,
-value and the evaluation criterion as its benefit. CLI recordings keep the
+and concrete benefit. The written report includes the evaluation criterion. CLI recordings keep the
 current use case in a header above the terminal. The closing card lists the
 use cases shown and ends on the takeaway. Cards take about 3.5 seconds at the
 start, 2.5 seconds per chapter and 4 seconds at the end.
@@ -86,7 +87,8 @@ start, 2.5 seconds per chapter and 4 seconds at the end.
 Write a private, agent-authored Python script outside the source checkout.
 Provide `run(terminal)` for mode `cli` or `run(recorder)` for mode `ui`.
 Call `chapter("<id>")` before the steps of each storyboard chapter, in
-storyboard order. Capture fails when a chapter is skipped or out of order.
+storyboard order. Complete at least one step with a check of the demonstrated
+outcome before advancing or showing the closing card.
 
 Give each action a plain-language label of at most 80 characters, such as
 "Create a disposable sandbox with one command". The recorder stores the label
@@ -119,8 +121,11 @@ python -m autopoc.cli_tools feature-demo-capture \\
   --title "OpenShell sandboxes on OpenShift"
 ```
 
-Read the JSON result. If capture failed, report the independent status and
-continue. When capture succeeds, use the frame review command to generate
+Read the JSON result. For a recoverable capture failure, inspect the private
+`capture_log`, correct the scenario, and repeat the same command with `--retry`
+while the tested deployment is available. The retry uses a fresh directory and
+retains the prior record in `previous_attempts`. A normal resume returns the
+existing result. When capture succeeds, use the frame review command to generate
 private image sheets from the actual clip.
 
 ```bash

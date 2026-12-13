@@ -190,9 +190,15 @@ def test_storyboard_cards_frame_the_business_story():
     terminal.chapter("create")
     with pytest.raises(ValueError, match="skipped"):
         terminal.outro()
+    with pytest.raises(ValueError, match="completed step"):
+        terminal.chapter("run")
+    terminal.cli(["echo", "created"], caption="Create", expected="created")
     terminal.chapter("run")
+    with pytest.raises(ValueError, match="completed step"):
+        terminal.outro()
+    terminal.cli(["echo", "ready"], caption="Run", expected="ready")
     terminal.outro()
-    assert [e["event"] for e in terminal.timeline] == ["intro", "chapter", "chapter", "outro"]
+    assert [e["chapter"] for e in terminal.timeline if e["event"] == "step"] == ["create", "run"]
     assert all(0 < e["at"] <= e["end"] for e in terminal.timeline)
     intro, first, second, outro = page.cards()
     assert intro[:5] == [
@@ -208,7 +214,7 @@ def test_storyboard_cards_frame_the_business_story():
         "Start a sandbox",
         ["Each task gets a clean environment"],
     ]
-    assert second[4] == "Benefit: Strategic alignment"
+    assert second[3:5] == [[STORY["chapters"][1]["value"]], ""]
     assert outro[:1] + outro[3:5] == [
         "closing",
         ["✓ Start a sandbox", "✓ Run as non-root"],
@@ -314,7 +320,11 @@ def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
             assert kind == "cli"
             assert json.loads(Path(story).read_text())["strategy"] == ["Agentic AI"]
             Path(clip).write_bytes(b"clip")
-            events = [{"event": "chapter", "id": i, "at": 1, "end": 2} for i in ("create", "run")]
+            events = []
+            for chapter in ("create", "run"):
+                events.append({"event": "chapter", "id": chapter})
+                if args.retry:
+                    events.append({"event": "step", "chapter": chapter})
             Path(clip).with_name("timeline.json").write_text(json.dumps(events))
             self.pid = 0
 
@@ -331,10 +341,18 @@ def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
         script=tmp_path / "demo.py",
         storyboard=tmp_path / "board.json",
     )
+    args.retry = False
+    failed = feature_demo.capture(tmp_path / "state.json", state, args)
+    assert failed["status"] == "failed"
+    assert feature_demo.capture(tmp_path / "state.json", state, args) == failed
+    args.retry = True
     demo = feature_demo.capture(tmp_path / "state.json", state, args)
+    assert demo["previous_attempts"] == [failed]
+    assert Path(failed["capture_log"]).is_file() and failed["capture_log"] != demo["capture_log"]
+    assert feature_demo.capture(tmp_path / "state.json", state, args) == demo
     assert demo["status"] == "captured"
     assert [c["id"] for c in demo["chapters"]] == ["create", "run"]
-    assert json.loads(Path(demo["timeline"]).read_text())[1]["id"] == "run"
+    assert json.loads(Path(demo["timeline"]).read_text())[2]["id"] == "run"
 
 
 def test_report_lists_use_cases_and_benefits(tmp_path):
@@ -411,10 +429,8 @@ def test_standalone_demo_has_only_video_and_voice(tmp_path, monkeypatch, ffmpeg_
     assert streams.splitlines() == ["video", "audio"]
 
 
-@pytest.mark.parametrize("with_voiceover", [False, True])
-def test_appended_demo_preserves_voice_and_only_slide_captions(
-    tmp_path, with_voiceover, ffmpeg_h264
-):
+@pytest.mark.parametrize("voice_source", [None, "renderer", "worker"])
+def test_appended_demo_preserves_voice_and_only_slide_captions(tmp_path, voice_source, ffmpeg_h264):
     import subprocess
 
     from autopoc.executive_render import feature_demo_command
@@ -450,14 +466,37 @@ def test_appended_demo_preserves_voice_and_only_slide_captions(
     )
     clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
     tracks = None
-    if with_voiceover:
+    if voice_source:
         from autopoc.executive_speech import SAMPLE_RATE, _write_wav
 
         slide_pcm, demo_pcm = tmp_path / "slides.wav", tmp_path / "demo.wav"
         _write_wav(slide_pcm, bytes(2 * SAMPLE_RATE))
         # Audible alternating samples after the slide-to-demo boundary.
         _write_wav(demo_pcm, (b"\x00\x20" * 12 + b"\x00\xe0" * 12) * (SAMPLE_RATE // 24))
-        tracks = (slide_pcm, demo_pcm)
+        if voice_source == "worker":
+            worker = tmp_path / "worker.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(clip),
+                    "-i",
+                    str(demo_pcm),
+                    "-c:v",
+                    "libx264",
+                    "-c:a",
+                    "aac",
+                    str(worker),
+                ],
+                check=True,
+                timeout=30,
+            )
+            clip = worker
+            tracks = (slide_pcm, worker)
+        else:
+            tracks = (slide_pcm, demo_pcm)
     subprocess.run(
         feature_demo_command(slides, clip, output, voice_tracks=tracks), check=True, timeout=60
     )
@@ -480,7 +519,7 @@ def test_appended_demo_preserves_voice_and_only_slide_captions(
         "00:00:00,000 --> 00:00:00,900",
         "Original caption",
     ]
-    if with_voiceover:
+    if voice_source:
         samples = subprocess.check_output(
             [
                 "ffmpeg",
@@ -566,6 +605,27 @@ def test_interrupted_capture_is_reconciled_without_replaying(tmp_path):
     assert capture(state_path, state, argparse.Namespace()) == result
 
 
+def test_retry_waits_for_orphaned_recorder(tmp_path):
+    import argparse
+    import fcntl
+
+    from autopoc.feature_demo import capture
+
+    state = passing_state()
+    path = tmp_path / "capture.log"
+    state["feature_demo"] = {
+        "status": "in_progress",
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "capture_log": str(path),
+    }
+    with path.open("wb") as recorder:
+        fcntl.flock(recorder, fcntl.LOCK_EX)
+        demo = capture(tmp_path / "state.json", state, argparse.Namespace(retry=True))
+    assert demo["status"] == "in_progress"
+    assert capture(tmp_path / "state.json", state, argparse.Namespace())["status"] == "failed"
+
+
 def test_demo_speech_follows_reviewed_times_and_rejects_overlap():
     from autopoc.demo_voiceover import soundtrack
     from autopoc.executive_speech import SAMPLE_RATE, SpeechChunk
@@ -600,6 +660,41 @@ def test_invalid_reviewed_demo_cues(cues):
 
     with pytest.raises(ValueError):
         validate_demo_cues(cues)
+
+
+def test_worker_publication_matches_review_and_recovers_legacy_cues(tmp_path):
+    from autopoc.feature_demo import published_voiceover
+
+    state = passing_state()
+    cues = [{"at": 0.25, "text": "Start a sandbox."}]
+    verified = {"run_id": "run-1", "feature_demo_sha256": "a" * 64, "feature_demo_narration": cues}
+    state["feature_demo"] = {
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "status": "published",
+        "path": str(tmp_path / "clip.webm"),
+        "sha256": "a" * 64,
+        "narrated": {
+            "status": "published",
+            "sha256": "b" * 64,
+            "drive_id": "demo",
+            "drive_folder": "folder",
+            "url": "https://drive.google.com/file/d/demo/view",
+        },
+    }
+    assert published_voiceover(state, verified, "folder") is None
+    (tmp_path / "narration.json").write_text(json.dumps(verified))
+    assert published_voiceover(state, verified, "folder") == {
+        "file_id": "demo",
+        "worker_sha256": "b" * 64,
+    }
+    for changes in (
+        {"run_id": "other"},
+        {"feature_demo_sha256": "c" * 64},
+        {"feature_demo_narration": []},
+    ):
+        assert published_voiceover(state, verified | changes, "folder") is None
+    assert published_voiceover(state, verified, "elsewhere") is None
 
 
 def test_narrated_link_needs_a_drive_url_and_one_recording_section():

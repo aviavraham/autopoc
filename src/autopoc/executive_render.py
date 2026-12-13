@@ -210,7 +210,13 @@ def feature_demo_command(
     ]
 
 
-def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None = None) -> dict:
+def render_executive(
+    inputs_path: Path,
+    output_dir: Path,
+    *,
+    timeout: int | None = None,
+    worker_demo: Path | None = None,
+) -> dict:
     """Verify inputs, render within a deadline, and preserve independently usable outputs.
 
     Only a complete output with matching input identity and artifact hashes is reused.
@@ -235,7 +241,12 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
         identity = _sha(raw)
         _safe_path(output_dir)
         if output_dir.exists() and any(output_dir.iterdir()):
-            return _reuse(output_dir, identity)
+            cached = _reuse(output_dir, identity)
+            if worker_demo and cached["artifacts"].get("demo", {}).get("sha256") != _sha(
+                worker_demo.read_bytes()
+            ):
+                raise ValueError("Cached demo differs from published worker video")
+            return cached
         if validated["versions"]["template"] not in (2, 3, 4):
             raise ValueError("Legacy inputs require their original pinned renderer image")
         output_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -323,26 +334,29 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                 # The narrated cut is published on its own, so it must not depend
                 # on the slide video rendering or on appending the clip to it.
                 try:
-                    stage(
-                        [
-                            os.environ.get(
-                                "AUTOPOC_SPEECH_PYTHON", "/opt/autopoc/speech-venv/bin/python"
-                            ),
-                            "-m",
-                            "autopoc.demo_voiceover",
-                            "--clip",
-                            str(data / CLIP_NAME),
-                            "--review",
-                            str(data / "review.json"),
-                            "--assets",
-                            str(speech_assets),
-                            "--output",
-                            str(demo_speech),
-                        ],
-                        "feature-demo-speech.log",
-                    )
                     standalone = output_dir / "feature-demo.mp4"
-                    shutil.copyfile(demo_speech / standalone.name, standalone)
+                    if worker_demo is not None:
+                        shutil.copyfile(worker_demo, standalone)
+                    else:
+                        stage(
+                            [
+                                os.environ.get(
+                                    "AUTOPOC_SPEECH_PYTHON", "/opt/autopoc/speech-venv/bin/python"
+                                ),
+                                "-m",
+                                "autopoc.demo_voiceover",
+                                "--clip",
+                                str(data / CLIP_NAME),
+                                "--review",
+                                str(data / "review.json"),
+                                "--assets",
+                                str(speech_assets),
+                                "--output",
+                                str(demo_speech),
+                            ],
+                            "feature-demo-speech.log",
+                        )
+                        shutil.copyfile(demo_speech / standalone.name, standalone)
                     clip_result["voiceover"] = {
                         "voice": "af_heart",
                         "cues": len(validated["feature_demo_narration"]),
@@ -361,14 +375,17 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                     if clip_result.get("voiceover"):
                         voice_tracks = (
                             engine_output / "padded-narration.wav",
-                            demo_speech / "narration.wav",
+                            worker_demo or demo_speech / "narration.wav",
                         )
                     else:
                         _verify_clip(data / CLIP_NAME, MAX_DEMO_SECONDS + 5)
                     joined = private / "with-feature-demo.mp4"
                     stage(
                         feature_demo_command(
-                            slides_video, data / CLIP_NAME, joined, voice_tracks=voice_tracks
+                            slides_video,
+                            worker_demo or data / CLIP_NAME,
+                            joined,
+                            voice_tracks=voice_tracks,
                         ),
                         "feature-demo.log",
                     )

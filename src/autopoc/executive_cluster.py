@@ -21,7 +21,7 @@ from pathlib import Path
 from autopoc.artifacts import _git, _identifier, publish_artifacts
 from autopoc.executive_inputs import MAX_BYTES, verify_inputs
 from autopoc.executive_policy import artifact_limit, render_policy, saved_policy
-from autopoc.feature_demo import add_narrated_link
+from autopoc.feature_demo import add_narrated_link, published_voiceover
 
 ARTIFACTS = {
     "source": "executable-source.zip",
@@ -152,12 +152,53 @@ def _descriptor(checkpoint: dict) -> dict:
     return result
 
 
+def _publication_slots(validated: dict, state_path: Path | None, folder_id: str, drive) -> dict:
+    """Reserve journal IDs and bind a matching published worker video to its original ID."""
+    worker_demo = None
+    if validated.get("feature_demo_narration") and state_path and state_path.is_file():
+        import yaml
+
+        from googleapiclient.errors import HttpError
+
+        worker_demo = published_voiceover(
+            yaml.safe_load(state_path.read_text()) or {}, validated, folder_id
+        )
+        if worker_demo:
+            # Select the worker file only if its exact published bytes remain available.
+            with tempfile.TemporaryDirectory(prefix="autopoc-worker-demo-") as directory:
+                try:
+                    drive.download_file(
+                        worker_demo["file_id"],
+                        Path(directory) / "demo.mp4",
+                        worker_demo["worker_sha256"],
+                        max_bytes=256 * 1024**2,
+                    )
+                except HttpError as exc:
+                    if exc.resp.status != 404:
+                        raise
+                    worker_demo = None
+    slots = {}
+    for kind in _kinds(validated):
+        slot = (
+            dict(worker_demo)
+            if kind == "demo" and worker_demo
+            else {"file_id": drive.allocate_file_id()}
+        )
+        slots[kind] = {
+            **slot,
+            "intent_id": drive.allocate_file_id(),
+            "receipt_id": drive.allocate_file_id(),
+        }
+    return slots
+
+
 def prepare_publication(
     repo: Path,
     inputs: Path,
     folder_id: str,
     drive,
     *,
+    state_path: Path | None = None,
     new_attempt: bool = False,
     launch_namespace: str | None = None,
     credentials_secret: str = "autopoc-google-sa",
@@ -195,13 +236,7 @@ def prepare_publication(
             "image": validated["versions"]["image"],
             "status": "input_upload_pending",
             "render_policy": render_policy(validated),
-            "slots": {
-                kind: {
-                    name: drive.allocate_file_id()
-                    for name in ("file_id", "intent_id", "receipt_id")
-                }
-                for kind in _kinds(validated)
-            },
+            "slots": _publication_slots(validated, state_path, folder_id, drive),
         }
         # The checkpoint is the durable upload intent, including content hash.
         if launch_namespace:
@@ -461,6 +496,7 @@ def _receipt(checkpoint: dict, kind: str, value: dict) -> dict:
     if (
         any(value.get(key) != expected_value for key, expected_value in expected.items())
         or not re.fullmatch(r"[0-9a-f]{64}", value.get("sha256", ""))
+        or checkpoint["slots"][kind].get("worker_sha256", value["sha256"]) != value["sha256"]
         or type(value.get("size")) is not int
         or not 0 < value["size"] <= artifact_limit(checkpoint, kind)
     ):
@@ -521,7 +557,17 @@ def render_remote(args, *, drive=None) -> dict:
         explicit = getattr(args, "timeout_seconds", None)
         if explicit is not None and explicit != budget:
             raise ValueError("Renderer timeout differs from durable render policy")
-        manifest = render_executive(inputs, output, **({"timeout": budget} if policy else {}))
+        demo_slot = checkpoint["slots"].get("demo", {})
+        worker_video = None
+        if "worker_sha256" in demo_slot:
+            worker_video = temporary / "worker-feature-demo.mp4"
+            drive.download_file(
+                demo_slot["file_id"],
+                worker_video,
+                demo_slot["worker_sha256"],
+                max_bytes=artifact_limit(checkpoint, "demo"),
+            )
+        manifest = render_executive(inputs, output, timeout=budget, worker_demo=worker_video)
         if manifest.get("run_id") != checkpoint["run_id"]:
             raise ValueError("Rendered run identity differs")
         published = {}
@@ -541,11 +587,14 @@ def render_remote(args, *, drive=None) -> dict:
                 "size": len(raw),
             }
             slot = checkpoint["slots"][kind]
+            if "worker_sha256" in slot and slot["worker_sha256"] != intent["sha256"]:
+                raise ValueError("Published worker demo differs from rendered artifact")
             intent_path = temporary / f"{kind}-intent.json"
             _json(intent_path, intent)
             drive.upload_file_once(str(intent_path), slot["intent_id"], checkpoint["folder_id"])
             # No binary upload occurs until its hash/ID intent is durable.
-            drive.upload_file_once(str(path), slot["file_id"], checkpoint["folder_id"])
+            if "worker_sha256" not in slot:
+                drive.upload_file_once(str(path), slot["file_id"], checkpoint["folder_id"])
             receipt = _receipt(checkpoint, kind, intent)
             _download_output(drive, checkpoint, kind, receipt, temporary / f"verified-{path.name}")
             receipt_path = temporary / f"{kind}-receipt.json"
@@ -803,6 +852,7 @@ def register_cluster_commands(subparsers) -> None:
                 args.inputs,
                 folder,
                 drive,
+                state_path=args.state,
                 new_attempt=args.retry,
                 launch_namespace=args.namespace,
                 credentials_secret=args.credentials_secret,

@@ -609,7 +609,7 @@ def test_resume_accepts_only_the_optional_narrated_demo(tmp_path, engine):
         executive_render.render_executive(package, output)
 
 
-@pytest.mark.parametrize("failure", [None, "voiceover", "slides"])
+@pytest.mark.parametrize("failure", [None, "voiceover", "slides", "worker"])
 def test_narrated_demo_is_an_output_independent_of_the_slide_video(tmp_path, monkeypatch, failure):
     from tests.executive_fixtures import v3_documents
 
@@ -679,7 +679,15 @@ def test_narrated_demo_is_an_output_independent_of_the_slide_video(tmp_path, mon
                 Path(command[-1]).write_bytes(b"slides and demo")
 
     monkeypatch.setattr(executive_render, "_run_renderer", fake)
-    result = executive_render.render_executive(package, tmp_path / "output")
+    worker_video = None
+    if failure == "worker":
+        worker_video = tmp_path / "worker.mp4"
+        worker_video.write_bytes(b"worker cut")
+    result = executive_render.render_executive(
+        package, tmp_path / "output", worker_demo=worker_video
+    )
+    if worker_video:
+        assert "voiceover" not in calls and "join" in calls
     demo = result["artifacts"]["demo"]
     if failure == "voiceover":
         # Never append a silent clip when reviewed narration was expected.
@@ -687,6 +695,8 @@ def test_narrated_demo_is_an_output_independent_of_the_slide_video(tmp_path, mon
         assert result["artifacts"]["video"]["status"] == "generated_unpublished"
     else:
         assert demo["status"] == "generated_unpublished"
-        assert (tmp_path / "output/feature-demo.mp4").read_bytes() == b"narrated demo"
+        assert (tmp_path / "output/feature-demo.mp4").read_bytes() == (
+            b"worker cut" if worker_video else b"narrated demo"
+        )
         assert result["feature_demo"]["voiceover"]["sha256"] == demo["sha256"]
-        assert result["feature_demo"]["status"] == ("failed" if failure else "appended")
+        assert result["feature_demo"]["status"] == ("failed" if failure == "slides" else "appended")

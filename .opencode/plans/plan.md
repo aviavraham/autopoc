@@ -1169,4 +1169,7 @@ tracking update on the same branch. No merge or production activation.
 | Narrate and publish the demo right after review, independent of the report and executive presentation; allow access-controlled Drive links in public repositories; never stop an unattended run to ask | ✅ Implemented locally |
 | Brand the demo's title, divider and closing cards with the Red Hat standard presentation template | ✅ Implemented locally |
 | Remove on-screen step captions and the demo subtitle track | ✅ Implemented locally |
+| Require a completed step in every chapter and show its concrete benefit on the card | ✅ Implemented locally |
+| Retry failed captures explicitly and retain their history and logs | ✅ Implemented locally |
+| Use the worker’s verified narrated MP4 and Drive link in the executive presentation | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |
