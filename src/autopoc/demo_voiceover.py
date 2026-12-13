@@ -14,8 +14,6 @@ from autopoc.executive_speech import (
     LEXICON,
     SAMPLE_RATE,
     SpeechEngine,
-    _cue_text,
-    _cue_time,
     _HeartEngine,
     _write_wav,
     verify_speech_assets,
@@ -47,16 +45,8 @@ def soundtrack(
     return bytes(pcm), measured
 
 
-def captions(measured: list[MeasuredCue], *, offset: float = 0.0, prefix: str = "WEBVTT") -> str:
-    blocks = [
-        f"{_cue_time(offset + start)} --> {_cue_time(offset + end)}\n{_cue_text(text)}"
-        for start, end, text in measured
-    ]
-    return "\n\n".join([prefix.rstrip(), *blocks]) + "\n"
-
-
 def generate(clip: Path, review: Path, assets: Path, output: Path) -> None:
-    """Write a standalone MP4 plus the PCM and measured cues used to join the slide deck."""
+    """Write a standalone narrated MP4, the PCM for the slide deck, and the measured cue times."""
     document = json.loads(review.read_text())
     duration = feature_demo._verify_clip(clip, feature_demo.MAX_DEMO_SECONDS + 5)
     with clip.open("rb") as source:
@@ -73,8 +63,6 @@ def generate(clip: Path, review: Path, assets: Path, output: Path) -> None:
         stage = Path(directory)
         wav = stage / "narration.wav"
         _write_wav(wav, pcm)
-        vtt = stage / "captions.vtt"
-        vtt.write_text(captions(measured))
         (stage / "timing.json").write_text(json.dumps(measured))
         subprocess.run(
             [
@@ -86,14 +74,10 @@ def generate(clip: Path, review: Path, assets: Path, output: Path) -> None:
                 str(clip),
                 "-i",
                 str(wav),
-                "-i",
-                str(vtt),
                 "-map",
                 "0:v:0",
                 "-map",
                 "1:a:0",
-                "-map",
-                "2:s:0",
                 "-c:v",
                 "libx264",
                 "-pix_fmt",
@@ -102,10 +86,6 @@ def generate(clip: Path, review: Path, assets: Path, output: Path) -> None:
                 "aac",
                 "-b:a",
                 "128k",
-                "-c:s",
-                "mov_text",
-                "-metadata:s:s:0",
-                "language=eng",
                 "-movflags",
                 "+faststart",
                 str(stage / "feature-demo.mp4"),

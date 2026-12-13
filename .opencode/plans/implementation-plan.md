@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Implemented locally | Use-case storyboard and timed CLI narration complete. OpenShift rollout pending |
+| Phase 11: Live feature demo | Implemented locally | Subtitle-free live demos with timed narration complete. OpenShift rollout pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | OpenShift post-test recording, report link, optional executive chapter and OpenShell example. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Subtitle-free OpenShift post-test recording, report link, optional executive chapter and OpenShell example. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2097,6 +2097,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Frame the demo for business decision-makers | ✅ Implemented |
 | Base the use cases on AutoPoC's evaluation instead of tests | ✅ Implemented |
 | Publish the narrated use-case video and link it in the report | ✅ Implemented |
+| Remove on-screen step captions and the demo subtitle track | ✅ Implemented locally |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2191,3 +2192,9 @@ dividers) above a white band with the corporate logo, in Red Hat Display and
 Text. They reuse the renderer's committed brand assets, embedded as data URLs.
 Without the assets the cards keep the layout in system fonts. The terminal and
 captions use the brand neutrals and Red Hat Text.
+
+### ✅ Remove subtitles from live demo videos
+
+New recordings keep step labels in the private review timeline. The standalone
+MP4 contains video and narration. When the demo follows the executive slides,
+only the slide portion has subtitle cues.

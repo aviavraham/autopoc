@@ -132,9 +132,6 @@ class FakePage:
     def cards(self):
         return [v for e, v in self.calls if "card.id" in e]
 
-    def captions(self):
-        return [tuple(v) for e, v in self.calls if "autopoc-caption'" in e and "box" in e]
-
 
 def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch):
     from autopoc.feature_recording import Terminal
@@ -155,11 +152,10 @@ def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch)
     assert commands[1] == "cat result.txt"
     with pytest.raises(ValueError, match="assertion failed"):
         terminal.cli(["cat", "result.txt"], caption="Check", expected="wrong result")
-    # A failed check never turns its caption green.
-    assert page.captions()[-1] == ("Check", False)
+    assert all(event.get("text") != "Check" for event in terminal.timeline)
 
 
-def test_steps_explain_actions_and_turn_green_only_after_checks(tmp_path, monkeypatch):
+def test_step_labels_stay_in_private_timeline_after_checks(tmp_path, monkeypatch):
     from autopoc.feature_recording import Terminal
 
     monkeypatch.chdir(tmp_path)
@@ -174,10 +170,10 @@ def test_steps_explain_actions_and_turn_green_only_after_checks(tmp_path, monkey
         terminal.cli(["true"], caption="See [docs](https://x.test)")
     with terminal.step("Commands run without admin rights"):
         assert terminal.cli(["echo", "1000"]).strip() == "1000"
-        assert page.captions()[-1] == ("Commands run without admin rights", False)
+        assert all(event["event"] != "step" for event in terminal.timeline)
         with pytest.raises(ValueError, match="nested"), terminal.step("Nested"):
             pass
-    assert page.captions()[-1] == ("Commands run without admin rights", True)
+    assert all("Commands run without admin rights" not in str(args) for _, args in page.calls)
     steps = [e for e in terminal.timeline if e["event"] == "step"]
     assert steps[-1]["text"] == "Commands run without admin rights"
     assert steps[-1]["at"] <= steps[-1]["end"]
@@ -363,18 +359,65 @@ def test_report_lists_use_cases_and_benefits(tmp_path):
     assert "test" not in text.split("Major use cases")[1].lower()
 
 
-@pytest.mark.parametrize("with_voiceover", [False, True])
-def test_appended_video_retains_narration_and_captions(tmp_path, with_voiceover):
+@pytest.fixture
+def ffmpeg_h264():
     import shutil
     import subprocess
-
-    from autopoc.executive_render import feature_demo_command
 
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         pytest.skip("FFmpeg and ffprobe are needed")
     encoders = subprocess.check_output(["ffmpeg", "-hide_banner", "-encoders"], text=True)
     if "libx264" not in encoders:
         pytest.skip("The renderer's libx264 encoder is needed")
+
+
+def test_standalone_demo_has_only_video_and_voice(tmp_path, monkeypatch, ffmpeg_h264):
+    import subprocess
+
+    from autopoc import demo_voiceover
+    from autopoc.executive_speech import SAMPLE_RATE, SpeechChunk
+
+    class Tone:
+        def synthesize(self, text):
+            return SpeechChunk(SAMPLE_RATE, b"\x00\x20" * (SAMPLE_RATE // 4))
+
+    clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
+    review = tmp_path / "review.json"
+    review.write_text(
+        json.dumps(
+            {
+                "feature_demo_sha256": hashlib.sha256(clip.read_bytes()).hexdigest(),
+                "feature_demo_narration": [{"at": 0, "text": "Open a sandbox."}],
+            }
+        )
+    )
+    monkeypatch.setattr(demo_voiceover, "verify_speech_assets", lambda assets: {})
+    monkeypatch.setattr(demo_voiceover, "_HeartEngine", lambda *args: Tone())
+    output = tmp_path / "demo"
+    demo_voiceover.generate(clip, review, tmp_path, output)
+    streams = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type",
+            "-of",
+            "csv=p=0",
+            str(output / "feature-demo.mp4"),
+        ],
+        text=True,
+    )
+    assert streams.splitlines() == ["video", "audio"]
+
+
+@pytest.mark.parametrize("with_voiceover", [False, True])
+def test_appended_demo_preserves_voice_and_only_slide_captions(
+    tmp_path, with_voiceover, ffmpeg_h264
+):
+    import subprocess
+
+    from autopoc.executive_render import feature_demo_command
 
     slides, output = tmp_path / "slides.mp4", tmp_path / "joined.mp4"
     subtitles = tmp_path / "captions.srt"
@@ -408,23 +451,13 @@ def test_appended_video_retains_narration_and_captions(tmp_path, with_voiceover)
     clip = Path("tests/fixtures/executive-story/delayed-capture.webm")
     tracks = None
     if with_voiceover:
-        from autopoc.demo_voiceover import captions
         from autopoc.executive_speech import SAMPLE_RATE, _write_wav
 
-        slide_pcm, demo_pcm, merged = (
-            tmp_path / name for name in ("slides.wav", "demo.wav", "both.vtt")
-        )
+        slide_pcm, demo_pcm = tmp_path / "slides.wav", tmp_path / "demo.wav"
         _write_wav(slide_pcm, bytes(2 * SAMPLE_RATE))
         # Audible alternating samples after the slide-to-demo boundary.
         _write_wav(demo_pcm, (b"\x00\x20" * 12 + b"\x00\xe0" * 12) * (SAMPLE_RATE // 24))
-        merged.write_text(
-            captions(
-                [(0.1, 0.8, "Run the command.")],
-                offset=1,
-                prefix=captions([(0, 0.9, "Original caption")]),
-            )
-        )
-        tracks = (slide_pcm, demo_pcm, merged)
+        tracks = (slide_pcm, demo_pcm)
     subprocess.run(
         feature_demo_command(slides, clip, output, voice_tracks=tracks), check=True, timeout=60
     )
@@ -442,9 +475,12 @@ def test_appended_video_retains_narration_and_captions(tmp_path, with_voiceover)
         text=True,
         timeout=10,
     )
-    assert "Original caption" in captions
+    assert captions.strip().splitlines() == [
+        "1",
+        "00:00:00,000 --> 00:00:00,900",
+        "Original caption",
+    ]
     if with_voiceover:
-        assert "00:00:01,100 --> 00:00:01,800" in captions and "Run the command." in captions
         samples = subprocess.check_output(
             [
                 "ffmpeg",
@@ -692,7 +728,4 @@ def test_report_links_the_narrated_cut_next_to_the_recording(tmp_path):
     link_report(report, state)
     text = report.read_text()
     assert "[OpenShell](https://drive.google.com/file/d/silent/view)" in text
-    assert (
-        "[Watch the narrated version with captions](https://drive.google.com/file/d/narrated/view)"
-        in text
-    )
+    assert "[Watch the narrated version](https://drive.google.com/file/d/narrated/view)" in text

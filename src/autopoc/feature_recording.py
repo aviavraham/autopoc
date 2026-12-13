@@ -34,7 +34,7 @@ font:500 20px/1.3 "Red Hat Text",sans-serif}header:empty{display:none}
 #step{color:#9fb3c8}#use{flex:1}
 #tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px;
 text-transform:uppercase}
-pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px 140px}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24px 28px}
 .prompt{color:#7ee787}.command{color:#ffd866}
 </style><header id="bar"></header><pre id="terminal"></pre></html>"""
 # Cards follow the Red Hat standard presentation template: a red title field
@@ -43,7 +43,6 @@ pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:24
 # storyboard text is never parsed as HTML, and a project's markup cannot alter
 # them. Without the brand assets they keep the same layout in system fonts.
 _SHOW_CARD = """([layout, kicker, title, lines, footer, brand]) => {
-  document.getElementById('autopoc-caption')?.remove();
   if (brand.fonts && !document.getElementById('autopoc-brand')) {
     const weights = {Regular: 400, Medium: 500, Bold: 700};
     const style = document.createElement('style');
@@ -93,24 +92,6 @@ _SHOW_CARD = """([layout, kicker, title, lines, footer, brand]) => {
   }
   (document.body || document.documentElement).append(card);
   return document.fonts.ready.then(() => true);
-}"""
-# A lower-third caption explains each step in plain language and turns green
-# only after the step's own checks pass.
-_CAPTION = """([text, done]) => {
-  let box = document.getElementById('autopoc-caption');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'autopoc-caption';
-    Object.assign(box.style, {position: 'fixed', left: '50%', bottom: '40px',
-      transform: 'translateX(-50%)', zIndex: '2147483646', width: 'max-content',
-      maxWidth: '1100px',
-      padding: '14px 28px', borderRadius: '12px',       font: '500 30px/1.3 "Red Hat Text", sans-serif', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)'});
-    (document.body || document.documentElement).append(box);
-  }
-  box.textContent = (done ? '\u2713 ' : '\u25b6 ') + text;
-  box.style.color = done ? '#7ee787' : '#ffffff';
-  box.style.background = 'rgba(21, 21, 21, 0.92)';
-  box.style.border = '2px solid ' + (done ? '#2ea043' : '#ee0000');
 }"""
 _HIDE_CARD = "() => document.getElementById('autopoc-card')?.remove()"
 
@@ -210,22 +191,20 @@ class Recorder:
 
     @contextmanager
     def step(self, caption: str) -> Iterator[None]:
-        """Explain one step on screen and mark it done only after its checks pass."""
+        """Record the step in the private timeline after its checks pass."""
         if not self._next:
             raise ValueError("Start a storyboard chapter before its first step")
         if self._in_step or not short_plain_text(caption, 80):
             raise ValueError("Step captions must be short plain text and not nested")
         event = {"event": "step", "at": self._now(), "text": caption}
-        self.page.evaluate(_CAPTION, [caption, False])
         self._in_step = True
         try:
             yield
         finally:
             self._in_step = False
-        self.page.evaluate(_CAPTION, [caption, True])
         event["end"] = self._now()
         self.timeline.append(event)
-        # Hold the green check long enough for viewers to register the outcome.
+        # Hold the result briefly so viewers can see the outcome.
         self.page.wait_for_timeout(STEP_DONE_MS)
 
     def outro(self) -> None:
@@ -288,7 +267,7 @@ class Terminal(Recorder):
         expected: str | None = None,
         stdin: str = "",
     ) -> str:
-        """Run a CLI under a plain-language caption with real exit/output assertions.
+        """Run a CLI and record its step label and verified output.
 
         Omit the caption only inside ``step()``, when the scenario checks the
         returned output before the step is marked done.

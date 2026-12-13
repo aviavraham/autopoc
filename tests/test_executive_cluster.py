@@ -860,12 +860,13 @@ def test_linked_report_adds_narrated_cut_to_live_recording_section():
     from autopoc.executive_cluster import _linked_report
     from autopoc.feature_demo import END, START
 
-    canonical = f"# Report\n\n{START}\n## Live use-case recording\n\n[Demo](https://drive.google.com/file/d/raw/view)\n{END}\n"
+    canonical = f"# Report\n\n{START}\n## Live use-case recording\n\n[Demo](https://drive.google.com/file/d/raw/view)\n\n[Watch the narrated version with captions](https://drive.google.com/file/d/old/view)\n{END}\n"
     link = "https://drive.google.com/file/d/narrated/view"
     artifacts = {"demo": {"web_view_link": link}}
     once = _linked_report(canonical, artifacts, "complete", narrated=True)
     twice = _linked_report(once, artifacts, "complete", narrated=True)
     assert once == twice
     block = once.split(START)[1].split(END)[0]
-    assert block.rstrip().endswith(f"[Watch the narrated version with captions]({link})")
+    assert block.rstrip().endswith(f"[Watch the narrated version]({link})")
+    assert "with captions" not in block
     assert "file/d/raw/view" in block

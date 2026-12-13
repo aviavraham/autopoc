@@ -1168,4 +1168,5 @@ tracking update on the same branch. No merge or production activation.
 | Publish to a personal Google account through an authorized-user token | ✅ Implemented locally |
 | Narrate and publish the demo right after review, independent of the report and executive presentation; allow access-controlled Drive links in public repositories; never stop an unattended run to ask | ✅ Implemented locally |
 | Brand the demo's title, divider and closing cards with the Red Hat standard presentation template | ✅ Implemented locally |
+| Remove on-screen step captions and the demo subtitle track | ✅ Implemented locally |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

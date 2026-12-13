@@ -164,9 +164,9 @@ def _runtime_metrics(
 
 
 def feature_demo_command(
-    slides: Path, clip: Path, output: Path, *, voice_tracks: tuple[Path, Path, Path] | None = None
+    slides: Path, clip: Path, output: Path, *, voice_tracks: tuple[Path, Path] | None = None
 ) -> list[str]:
-    """Join the two videos while preserving the original narration and captions."""
+    """Join the two videos while preserving narration and the slide-only captions."""
     normalize = (
         "fps=30,scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,"
         "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS-STARTPTS"
@@ -175,25 +175,12 @@ def feature_demo_command(
         f"[0:v]{normalize}[slides];[1:v]{normalize}[demo];[slides][demo]concat=n=2:v=1:a=0[video]"
     )
     inputs = []
-    audio = ["-map", "0:a?", "-map", "0:s?", "-c:a", "copy", "-c:s", "copy"]
+    audio = ["-map", "0:a?", "-c:a", "copy"]
     if voice_tracks:
-        slide_pcm, demo_pcm, captions = voice_tracks
-        inputs = ["-i", str(slide_pcm), "-i", str(demo_pcm), "-i", str(captions)]
+        slide_pcm, demo_pcm = voice_tracks
+        inputs = ["-i", str(slide_pcm), "-i", str(demo_pcm)]
         filters += ";[2:a][3:a]concat=n=2:v=0:a=1[voice]"
-        audio = [
-            "-map",
-            "[voice]",
-            "-map",
-            "4:s:0",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            "-c:s",
-            "mov_text",
-            "-metadata:s:s:0",
-            "language=eng",
-        ]
+        audio = ["-map", "[voice]", "-c:a", "aac", "-b:a", "128k"]
     return [
         "ffmpeg",
         "-nostdin",
@@ -209,6 +196,10 @@ def feature_demo_command(
         "-map",
         "[video]",
         *audio,
+        "-map",
+        "0:s?",
+        "-c:s",
+        "copy",
         "-c:v",
         "libx264",
         "-pix_fmt",
@@ -368,24 +359,9 @@ def render_executive(inputs_path: Path, output_dir: Path, *, timeout: int | None
                 try:
                     voice_tracks = None
                     if clip_result.get("voiceover"):
-                        from autopoc.demo_voiceover import captions
-
-                        timing = json.loads((demo_speech / "timing.json").read_text())
-                        slide_end = json.loads((speech / "timeline.json").read_text())[
-                            "duration_seconds"
-                        ]
-                        combined = private / "combined.vtt"
-                        combined.write_text(
-                            captions(
-                                timing,
-                                offset=slide_end,
-                                prefix=(speech / "captions.vtt").read_text(),
-                            )
-                        )
                         voice_tracks = (
                             engine_output / "padded-narration.wav",
                             demo_speech / "narration.wav",
-                            combined,
                         )
                     else:
                         _verify_clip(data / CLIP_NAME, MAX_DEMO_SECONDS + 5)

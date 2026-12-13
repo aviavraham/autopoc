@@ -160,7 +160,7 @@ feature_demo:
   timeline: ""                # Private measured card and command times (seconds)
   sha256: ""
   url: ""                     # Only after verified publication
-  narrated:                   # Voice-over with captions of the reviewed clip
+  narrated:                   # Voice-over of the reviewed clip
     status: ""                # generated | failed | published
     reason: ""                # Why narration failed, e.g. cues too long
     path: ""                  # Private local MP4

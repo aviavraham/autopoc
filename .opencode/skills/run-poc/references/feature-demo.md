@@ -88,11 +88,10 @@ Provide `run(terminal)` for mode `cli` or `run(recorder)` for mode `ui`.
 Call `chapter("<id>")` before the steps of each storyboard chapter, in
 storyboard order. Capture fails when a chapter is skipped or out of order.
 
-Every action on camera has a plain-language caption of at most 80
-characters, such as "Create a disposable sandbox with one command". The
-caption appears at the bottom of the screen while the step runs. It turns
-green with a check mark, and holds for about a second, only after the step's
-checks pass. Describe what the viewer should notice, not the command.
+Give each action a plain-language label of at most 80 characters, such as
+"Create a disposable sandbox with one command". The recorder stores the label
+and timing in the private timeline when the checks pass. Keep step labels
+off screen.
 
 - CLI mode uses
   `terminal.cli(["tool", "feature", "input"], caption="...", expected="result")`.
@@ -100,7 +99,7 @@ checks pass. Describe what the viewer should notice, not the command.
   and checks its exit code. Use `stdin="yes\\n"` for a scripted input. When a
   literal substring is insufficient, wrap the command and your check of the
   returned output in `with terminal.step("..."):` and omit the command's own
-  caption, so the check mark follows your check.
+  caption so the timeline covers the entire check.
 - UI mode drives the Playwright Page at `recorder.page`. Wrap each action and
   its Playwright assertion in `with recorder.step("..."):`. Navigate to the
   deployed Route and use locators, normal interactions and Playwright
@@ -133,9 +132,9 @@ server that accept image inputs. Check that the visible
 workflow and ending show the intended feature and its verified outcome.
 Check the frames for credentials, sensitive data and unintended content.
 Inspect additional frames at any transient or unclear moment before
-publishing. Check that the captions and cards read well to a non-technical
+publishing. Check that the cards read well to a non-technical
 viewer. The review result also returns `timeline`: the measured start and end
-of each card (`intro`, `chapter` with its `id`, `outro`), each captioned
+of each card (`intro`, `chapter` with its `id`, `outro`), each verified
 `step` and each CLI `command`, in seconds from the clip start. Use these times to inspect frames
 at chapter boundaries and to place the narration cues below.
 If the clip is unsuitable or review is unavailable, keep it
@@ -163,7 +162,7 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
 
 - Speak to the same audience as the cards: what each use case lets a team do
   and why it matters to OpenShift or the business. Don't read commands aloud
-  or repeat the captions word for word.
+  or repeat the card text word for word.
 - Start each cue at a `timeline` time where its subject is on screen: the
   opening card, each chapter card, the steps and the closing card. Use the
   long waits for a command to explain its value.
@@ -177,7 +176,7 @@ timeout 900s python -m autopoc.cli_tools feature-demo-narrate \\
   --cues "$DEMO_NARRATION"
 ```
 
-The command adds the offline Heart voice and English captions, saves the
+The command adds the offline Heart voice, saves the
 narrated MP4 next to the clip and publishes it to the same Drive folder. If it
 returns `failed` with a reason to shorten or move cues, fix the cues and run it
 again; the silent recording stays published either way. Keep the same cues for
@@ -187,7 +186,7 @@ the executive presentation's final chapter; see `executive-narration.md`.
 
 Before publishing the canonical report, call `feature-demo-link` using its
 final staged path. That command adds the verified durable URL of the silent
-recording, a "Watch the narrated version with captions" link when the narrated
+recording, a "Watch the narrated version" link when the narrated
 cut was published, or the observed demo status. Do not invent a link. Finish
 report persistence before teardown.
 

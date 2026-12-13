@@ -172,7 +172,7 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     return storyboard
 
 
-NARRATED = "Watch the narrated version with captions"
+NARRATED = "Watch the narrated version"
 
 
 def add_narrated_link(report: str, url: str) -> str:
@@ -181,7 +181,7 @@ def add_narrated_link(report: str, url: str) -> str:
         return report
     head, rest = report.split(START)
     block, tail = rest.split(END)
-    block = re.sub(rf"\n*\[{NARRATED}\]\([^)]*\)\n?", "\n", block).rstrip()
+    block = re.sub(rf"\n*\[{NARRATED}(?: with captions)?\]\([^)]*\)\n?", "\n", block).rstrip()
     return f"{head}{START}{block}\n\n[{NARRATED}]({url})\n{END}{tail}"
 
 

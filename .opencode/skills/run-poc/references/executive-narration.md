@@ -374,12 +374,11 @@ timed demo narration. Put the cues already used by `feature-demo-narrate` (see
 objects such as `{"at": 0.25, "text": "Agents can now run code safely, each
 task in its own sandbox."}`. Keep them in increasing time order. The narrated
 cut is normally already published by then; the executive presentation only
-adds the voiced clip to its video. The offline renderer adds the Heart voice and English
-captions to the final chapter. It also produces a standalone narrated
+adds the voiced clip to its video. The offline renderer also produces a standalone narrated
 `feature-demo.mp4`, even when the slide video fails, and publishes it to the
 configured Drive folder with the other executive outputs. Reconcile then adds a
 "Narrated use-case video" link to the report's executive links and a "Watch the
-narrated version with captions" link to its live recording section. If the
+narrated version" link to its live recording section. If the
 narration fails, the renderer withholds the clip from the slide video and
 records the narrated cut as failed. If a line runs into the next cue or past the
 end, shorten it and review the new wording before sealing again. Leave the
