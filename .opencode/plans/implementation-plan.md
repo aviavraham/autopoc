@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Implemented locally | Verified chapters, retryable capture and reuse of published narration complete. OpenShift rollout pending |
+| Phase 11: Live feature demo | Live recording verified | Fresh narrated OpenShell recording verified on OpenShift. Shared image rollout and Drive publication validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Checked chapters, capture retries and one published narrated demo for the report and executive video. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified fresh OpenShell chapter footage and narration in an isolated worker. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2101,6 +2101,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Require a completed step in every chapter and show its concrete benefit on the card | ✅ Implemented locally |
 | Retry failed captures explicitly and retain their history and logs | ✅ Implemented locally |
 | Use the worker’s verified narrated MP4 and Drive link in the executive presentation | ✅ Implemented locally |
+| Record the December 9 OpenShell scenario on the retained deployment using the updated recorder | ✅ Verified on OpenShift |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2211,3 +2212,16 @@ Dispatch matches the worker's MP4 to the run, source clip, cues and Drive
 folder, verifies its bytes, and keeps its original file ID through
 reconciliation. A local Chromium smoke recording exercised two CLI chapters
 and produced 18.64 seconds of footage. OpenShift rollout remains pending.
+
+### ✅ Record the OpenShell demo on the retained December 9 deployment
+
+On December 13, a temporary capture pod ran the recorder from commit
+`b141ed7` against the deployment from run `1a71c59ab8e24afea6c85b65a7a18a01`.
+The three chapters recorded two workspace creation checks, three task steps
+and two removal steps. The task verified a non-root UID and read back its
+saved result. The final step confirmed removal of the sandbox and its pod.
+
+The local deliverable is `openshell-live-demo-2026-12-13-0d788eac.mp4`.
+FFmpeg decoded the 63.48-second file. It contains 1280×720 H.264 video and
+AAC audio with six timed narration cues. The local SHA-256 matched the worker
+output at `0d788eac67fcb95e7b684693f2bd5ef782f817d7d41a9e6d5aedaf5d64a639ab`.
