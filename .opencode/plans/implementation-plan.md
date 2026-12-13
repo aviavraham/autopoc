@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough. Shared image rollout and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and saved its editable sources. Shared image rollout and Drive publication validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and delivered the extended walkthrough with 3D deployment diagrams. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2104,6 +2104,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Record the December 9 OpenShell scenario on the retained deployment using the updated recorder | ✅ Verified on OpenShift |
 | Deliver the extended OpenShell walkthrough with an OpenShift AI introduction, slower use cases and a Red Hat Q&A close | ✅ Completed |
 | Add a narrated Slidev and TopoLoop deployment walkthrough before the OpenShell CLI demonstration | ✅ Delivered |
+| Save the editable OpenShell video sources and rebuild instructions | ✅ Complete |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2253,3 +2254,10 @@ audio check for each setup chapter, and a final-frame check of the Q&A slide.
 
 Local file: `openshell-deployment-walkthrough-e00c9062.mp4`.
 SHA-256: `e00c9062736b0b7a4ee7b2f568df59001a9f77ccd1149a104ac9c87c91620876`.
+
+### ✅ Save the editable OpenShell video sources
+
+The narration, title and closing cards, four Slidev/TopoLoop setup scenes,
+footage edit points, and verification scripts are in
+`presentations/openshell-2026-12-13/`. The README identifies the original
+capture by hash and gives the commands for rebuilding from private inputs.
