@@ -1174,4 +1174,5 @@ tracking update on the same branch. No merge or production activation.
 | Use the worker’s verified narrated MP4 and Drive link in the executive presentation | ✅ Implemented locally |
 | Record the December 9 OpenShell scenario on the retained deployment using the updated recorder | ✅ Verified on OpenShift |
 | Deliver the extended OpenShell walkthrough with an OpenShift AI introduction, slower use cases and a Red Hat Q&A close | ✅ Completed |
+| Add a narrated Slidev and TopoLoop deployment walkthrough before the OpenShell CLI demonstration | ✅ Delivered |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |
