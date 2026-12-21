@@ -1167,3 +1167,4 @@ tracking update on the same branch. No merge or production activation.
 | Carry over #67 artifact cleanup and verify that evidence publishes to the project fork | ✅ Done |
 | Require schema 3 graphs to use the topology layout in Python and JavaScript | ✅ Done |
 | Rerun tests and static checks | ✅ 641 Python tests and 123 renderer tests passed |
+| Refresh the renderer dependency pin flagged by CI | ✅ Renderer lock and local audit verified |
