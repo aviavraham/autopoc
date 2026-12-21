@@ -286,6 +286,8 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
+| PR #67 artifact cleanup | Cleanup and verification ✅; review pending | Removed tracked run outputs and checked fork publication with local Git repositories; 379 Python and eight renderer tests passed |
+| Phase 10: PR #68 review fixes | Implementation and local verification ✅; review pending | Artifact cleanup carried over from #67; schema 3 graph validation aligned in Python and JavaScript |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2081,3 +2083,28 @@ CI-pinned Ruff 0.15.11 lint/format passed and Pyright reported zero errors or
 warnings. Restored the generated coverage database before committing. Publish
 this tracking update on the same feature branch; no default-branch push,
 merge, Drive publication or shared production activation is authorized here.
+
+## PR #67 Artifact Cleanup ✅
+
+### 9.1 Remove generated outputs from the review diff ✅
+
+- Removed the tracked presentation snapshots, run-specific Omnigent plan and coverage file. Ignored the local presentation directory and coverage file.
+- Switched the representative evidence test to the dedicated fixture and its recorded source digest.
+
+### 9.2 Verify project-fork publication and rerun tests ✅
+
+- PoC publication checks the fork in run state and stores sanitized evidence on its `autopoc-artifacts` branch even without a renderer. Reports link to rendered deliverables in Drive.
+- A two-remote Git smoke test rejected the upstream checkout and verified that the evidence archive reached only the fork.
+- Passed 379 Python tests (85.45% coverage), eight renderer tests, lint and type checks. [PR #67](https://github.com/aicatalyst-team/autopoc/pull/67) remains open for review.
+
+## PR #68 Review Fixes ✅
+
+### Carry over the project-fork artifact cleanup ✅
+
+- Included the #67 cleanup commit. The diff against upstream `master` excludes generated presentation snapshots, the run-specific plan and the coverage file.
+- Verified that the updated publication command rejects the upstream remote and stores the verified evidence archive on the recorded project's fork.
+
+### Match schema 3 graph validation to the renderer ✅
+
+- Python and JavaScript require a graph on topology slides and reject graphs on all other layouts. Each regression test reproduced the formerly accepted summary slide.
+- Passed 641 Python tests (86.89% coverage) and 123 renderer tests with 15 host integration skips. Ruff lint and formatting checks for the touched files and Pyright passed.

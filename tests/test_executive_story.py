@@ -418,6 +418,14 @@ def test_schema3_rejects_invalid_identity_layout_and_check_mappings(change):
         validate_generic(case)
 
 
+def test_schema3_rejects_graph_on_summary_slide():
+    case = generic_cases()[2]
+    slide = next(slide for slide in case["narrative"]["slides"] if slide["layout"] == "topology")
+    slide["layout"] = "summary"
+    with pytest.raises(ValueError, match="Graphs require topology layout"):
+        validate_generic(case)
+
+
 def test_schema3_empty_inventory_requires_testing_checks_layout():
     case = generic_cases()[0]
     case["narrative"]["slides"][1]["layout"] = "summary"

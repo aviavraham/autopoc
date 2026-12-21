@@ -114,9 +114,11 @@ tested. These rules apply to every repository and project type.
 
 Each slide has `id`, `section`, `title`, `title_claim_ids`, `bullet_claim_ids`,
 `narration` (`[{text, claim_ids}]`), `graph` and `graph_claim_ids`. All factual
-title/point/sentence/diagram content resolves to ledger claims. Use `graph: null`
-and `graph_claim_ids: []` without supporting evidence. Existing TopoLoop JSON
-bounds remain 12 nodes/20 edges/5 acts per slide; never generate executable code.
+title/point/sentence/diagram content resolves to ledger claims. In schema 3,
+use the `topology` layout for slides with a graph. Every `topology` slide needs
+a supported graph. All other layouts use `graph: null` and `graph_claim_ids: []`.
+Existing TopoLoop JSON bounds remain 12 nodes, 20 edges and 5 acts per slide.
+Supply data only.
 
 The renderer displays `claims[id].text` for each `bullet_claim_ids` entry;
 there is no separate bullet-text field to duplicate. The ledger may contain

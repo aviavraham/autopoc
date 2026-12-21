@@ -21,13 +21,15 @@ digest; do not restyle or regenerate old checkpoints under new settings.
 
 ## Resume first
 
-Read `project.run_id` and the fork checkout from state. Run:
+Read `project.run_id`, the project checkout and `fork.fork_repo_url` from state.
+Use the recorded (credential-free) fork URL as `FORK_URL`. When the fork URL is
+available, run:
 
 ```bash
-python -m autopoc.cli_tools executive-status --repo "$CLONE_PATH" --run-id "$RUN_ID"
+python -m autopoc.cli_tools executive-status --repo "$CLONE_PATH" --fork-url "$FORK_URL" --run-id "$RUN_ID"
 ```
 
-If a durable checkpoint exists, call `executive-reconcile --repo "$CLONE_PATH"
+If a durable checkpoint exists, call `executive-reconcile --repo "$CLONE_PATH" --fork-url "$FORK_URL"
 --run-id "$RUN_ID" --state "$WORK_DIR/poc-state.yaml"` before deciding which
 PoC phase to run. It discovers uploaded receipts, verifies hashes and retries
 report links independently. Do not create another Job merely because the
@@ -177,14 +179,15 @@ Then use the returned immutable `inputs_path`:
 
 ```bash
 python -m autopoc.cli_tools executive-dispatch \
-  --repo "$CLONE_PATH" --inputs "$RENDER_INPUTS_ZIP" \
+  --repo "$CLONE_PATH" --fork-url "$FORK_URL" --inputs "$RENDER_INPUTS_ZIP" \
   --namespace "$AUTOPOC_EXECUTIVE_NAMESPACE" --state "$WORK_DIR/poc-state.yaml"
 ```
 
-This persists upload IDs/hashes in the artifact branch before side effects,
-uploads and retrieves sealed inputs/recovery metadata before dispatch, and
-submits a bounded renderer Job. The worker waits at most 300 seconds by default;
-`--wait-seconds 0` dispatches and returns immediately. Continue the blog after
+This verifies the checkout's remote, persists upload IDs and hashes on the
+project fork's `autopoc-artifacts` branch, uploads and retrieves the sealed
+inputs and recovery metadata, and then submits a bounded renderer Job. The
+worker waits at most 300 seconds by default. `--wait-seconds 0` dispatches
+and returns immediately. Continue the blog after
 result, admission failure or wait expiration. A late result is reconciled on
 resume or with the standalone command. Do not run Chromium/ffmpeg in the worker.
 
@@ -197,12 +200,12 @@ A browser-build ZIP is downloadable; it is not a separately hosted URL.
 Completion requires all Phase 1 artifacts **and persisted report links**.
 
 After the original pod/workspace is deleted, clone the existing fork with
-normal credentials and use its run ID:
+normal credentials and use the recorded fork URL and run ID:
 
 ```bash
-python -m autopoc.cli_tools executive-reconcile --repo "$CLONE_PATH" \
+python -m autopoc.cli_tools executive-reconcile --repo "$CLONE_PATH" --fork-url "$FORK_URL" \
   --run-id "$RUN_ID" --state "$NEW_WORK_DIR/poc-state.yaml"
-python -m autopoc.cli_tools executive-recover --repo "$CLONE_PATH" \
+python -m autopoc.cli_tools executive-recover --repo "$CLONE_PATH" --fork-url "$FORK_URL" \
   --run-id "$RUN_ID" --output-dir "$NEW_WORK_DIR/inputs"
 ```
 

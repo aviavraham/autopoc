@@ -114,6 +114,7 @@ function validateGenericStory(narrative, claims) {
     need('visual_id' in slide)
     if (slide.visual_id !== null) { id(slide.visual_id); need(slide.layout === 'identity') }
     if (slide.layout === 'topology') need(slide.graph != null, 'Topology layout requires a graph')
+    else need(slide.graph == null, 'Graphs require topology layout')
     need(Array.isArray(slide.checks))
     if (slide.layout !== 'checks') { need(slide.checks.length === 0); continue }
     checkSlides++

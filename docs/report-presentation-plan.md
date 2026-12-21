@@ -104,7 +104,7 @@ slide was visually inspected. This validates offline OCP rendering, not the full
 worker/model-review/service-account-publication path.
 
 Outputs are saved at
-`/home/aavraham/chatgpt/repositories/autopoc/presentations/omnigent-2026-10-20/output/ocp-executive-2026-10-28-2/`.
+`presentations/omnigent-2026-10-20/output/ocp-executive-2026-10-28-2/`.
 The initial new attempt confirmed that ConfigMap input symlinks are rejected;
 the passing harness copies that sanitized sealed ZIP to a regular scratch file,
 as production verified downloads do. Path-validation policy was not weakened.
@@ -145,7 +145,7 @@ The full six-scene reference was rendered locally using the published image:
 119.966667-second silent H264, 1280×720, 30 fps, six-page PDF and both ZIPs.
 Elapsed rendering time was 226.673 seconds with a 2,046,562,304-byte cgroup
 memory peak. All output hashes were checked after export. Output directory:
-`/home/aavraham/chatgpt/repositories/autopoc/presentations/omnigent-2026-10-20/output/executive-2026-10-26/`.
+`presentations/omnigent-2026-10-20/output/executive-2026-10-26/`.
 Sealed inputs have SHA-256
 `f7be9f5a0db2af6ac1124f65630fce0644a257f52937fdb3b0c29789dbfbf901`.
 These are presentation renders from archived evidence, not another PoC execution.
@@ -265,8 +265,8 @@ The original job ran from `2026-10-20T06:42:35Z` to
 `2026-10-20T08:17:06Z`: **94 minutes 31 seconds**, including report/blog
 finalization. The first image build failed on a `tmux` dependency; a
 server-only Dockerfile variant built successfully on the second attempt.
-The deployed image digest and build times are in
-[run-summary.json](../presentations/omnigent-2026-10-20/public/evidence/run-summary.json).
+See the [original PoC report](https://github.com/aicatalyst-team/omnigent/blob/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6/poc-report.md)
+for more on the run and deployment.
 
 All five HTTP checks passed: health, version, server info, root HTML, and login
 page HTML. These establish pre-auth reachability and expected response text.
@@ -281,97 +281,13 @@ used SQLite on `emptyDir`; a later pod annotation showed `restricted-v2`
 despite the report's `restricted-v3` claim. The archived manifest and source
 branch also differed from the corrected live deployment. Keep those
 discrepancies visible when generating conclusions; do not silently repair
-historical evidence. The [sample README](../presentations/omnigent-2026-10-20/README.md)
-records the detailed limitations.
+historical evidence.
 
-## Files to reuse and how to reproduce the sample
+## Reference artifacts
 
-All paths below are under
-[`presentations/omnigent-2026-10-20/`](../presentations/omnigent-2026-10-20/):
-
-- [slides.md](../presentations/omnigent-2026-10-20/slides.md) and
-  [style.css](../presentations/omnigent-2026-10-20/style.css): stakeholder
-  narrative, source-linked notes, red/charcoal styling, and static diagrams.
-- [RunTopoLoop.vue](../presentations/omnigent-2026-10-20/components/RunTopoLoop.vue):
-  reusable Slidev integration, accessibility controls, and PDF still frames.
-- [setup spec](../presentations/omnigent-2026-10-20/specs/omnigent-setup.ts) and
-  [scenario spec](../presentations/omnigent-2026-10-20/specs/omnigent-scenarios.ts):
-  Omnigent-specific graph and scenario mapping. The latter reads archived
-  test JSON; neither spec is a general resource-discovery implementation.
-- [vendor provenance](../presentations/omnigent-2026-10-20/vendor/topoloop/UPSTREAM.md):
-  pinned runtime and licensing. Keep project-specific changes outside it.
-- [evidence index](../presentations/omnigent-2026-10-20/public/evidence/index.json):
-  claim/source mapping and hashes, alongside reports, manifests, result JSON,
-  selected events, and compressed sanitized logs.
-
-### Run locally over HTTP
-
-Requires Node.js 22.18 or newer and npm. From the AutoPoC repository root,
-install the pinned dependencies and start Slidev's development HTTP server:
-
-```bash
-cd presentations/omnigent-2026-10-20
-npm ci
-npm run dev
-```
-
-Open <http://localhost:3030/> in your browser. Presenter mode is
-<http://localhost:3030/presenter/>. Editing `slides.md` or `style.css`
-refreshes the development preview.
-
-To serve the built website instead, stop the development server with
-**Ctrl+C**, then run these commands from the same presentation directory:
-
-```bash
-npm run build
-npm run preview
-```
-
-Open <http://localhost:4173/>. This uses Vite's local HTTP server to serve
-`dist/`. Keep the terminal running while viewing either preview; **Ctrl+C**
-stops the server. If using a separate terminal, change into
-`presentations/omnigent-2026-10-20/` before running the commands.
-
-These localhost URLs work on the computer running the server and are not
-publicly hosted links. No container or cluster connection is needed to serve
-the saved presentation. Open the HTTP URL rather than opening
-`dist/index.html` directly as a file.
-
-### Export and package
-
-From the presentation directory:
-
-```bash
-npm run build
-npm run export -- --executable-path /usr/bin/google-chrome --timeout 120000
-mkdir -p output
-zip -qr output/omnigent-presentation.zip slides.md style.css package.json package-lock.json README.md .gitignore components specs vendor public dist output/omnigent-autopoc.pdf
-unzip -t output/omnigent-presentation.zip
-```
-
-The PDF command assumes Chrome is installed at that path; otherwise use
-`npm run export` with Playwright's installed Chromium. Where system Chrome
-is used and a browser download is unavailable, install with
-`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci`.
-
-Outputs are `dist/`, `output/omnigent-autopoc.pdf`, and
-`output/omnigent-presentation.zip`.
-Deploy `dist/` to a server with SPA fallback for a durable browser URL;
-opening the HTML directly through `file:` is unsupported.
-See [Slidev export](https://sli.dev/guide/exporting.html) and
-[hosting](https://sli.dev/guide/hosting).
-
-Browser animation loops are 30 and 50 seconds. PDF frames are fixed at
-7 seconds for setup and 47 seconds for scenarios, with all five outcomes
-retained in the status board. CPU-only browser QA used SwiftShader flags;
-headless PDF export worked with system Chrome. The renderer still needs
-validation inside the intended OpenShift container environment.
-
-Private collection scratch is outside the repository, at workspace
-`.tmp/omnigent-presentation/`. Raw logs are excluded from delivery. Its
-one-off `collect.py` is not a production interface and should not be rerun
-over the committed bundle: it predates the TopoLoop index additions and can
-overwrite them. Build a versioned collector instead.
+The original [PoC documents and test script](https://github.com/aicatalyst-team/omnigent/tree/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6)
+are pinned in the Omnigent fork. See the [renderer guide](../renderer/README.md)
+for local rendering and the executive reference links above for published media.
 
 ## Proposed AutoPoC integration
 

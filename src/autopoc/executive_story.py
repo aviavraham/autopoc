@@ -298,6 +298,8 @@ def _validate_generic_story(narrative: dict, claims: set[str], evidence_index: d
             _need(layout == "identity", "Only identity layout supports imagery")
         if layout == "topology":
             _need(slide.get("graph") is not None, "Topology layout requires a graph")
+        else:
+            _need(slide.get("graph") is None, "Graphs require topology layout")
         rows = slide.get("checks")
         _need(isinstance(rows, list))
         if layout != "checks":

@@ -189,7 +189,7 @@ Details: [Presentation session handoff and automation plan](../../docs/report-pr
 | Generate and verify a sample Slidev presentation and PDF headlessly | ✅ Done — 14 main slides plus 4 appendix slides, including animated TopoLoop setup and scenario walkthroughs, static browser build and 18-page PDF |
 | Evaluate recording/composition | Executive recording transferred to Phase 6; UI clip composition is optional later work |
 
-Sample: `presentations/omnigent-2026-10-20/`. Original browser traces and UI
+See the [Omnigent fork](https://github.com/aicatalyst-team/omnigent/tree/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6) for original run documents. Original browser traces and UI
 recordings were not captured by this run's five HTTP checks. The included UI
 screenshot is explicitly a later observation. The Phase 1 executive video
 records the presentation and does not depend on original UI clips.
@@ -1151,3 +1151,19 @@ Fresh checks passed before publication: 640 Python tests, 87.23% coverage;
 122 Node tests with 15 explicit host integration skips; CI-pinned Ruff
 lint/format; Pyright with zero errors or warnings. Commit and push this
 tracking update on the same branch. No merge or production activation.
+
+## PR #67 Artifact Cleanup ✅
+
+| Task | Status |
+|------|--------|
+| Remove generated PoC outputs from the PR and ignore future local presentation and coverage files | ✅ Done |
+| Publish verified run evidence to the recorded project fork and verify remote enforcement | ✅ Done |
+| Rerun Python and renderer tests | ✅ 379 Python tests and eight renderer tests passed |
+
+## PR #68 Review Fixes ✅
+
+| Task | Status |
+|------|--------|
+| Carry over #67 artifact cleanup and verify that evidence publishes to the project fork | ✅ Done |
+| Require schema 3 graphs to use the topology layout in Python and JavaScript | ✅ Done |
+| Rerun tests and static checks | ✅ 641 Python tests and 123 renderer tests passed |

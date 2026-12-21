@@ -144,6 +144,12 @@ for (const [name, mutate] of Object.entries({
   const item = structuredClone(genericCases[4]); mutate(item.narrative)
   assert.throws(() => validateStoryboard(item.narrative, item.plan))
 })
+test('schema3 rejects a graph on a summary slide', () => {
+  const item = structuredClone(genericCases[2])
+  const slide = item.narrative.slides.find(slide => slide.layout === 'topology')
+  slide.layout = 'summary'
+  assert.throws(() => validateStoryboard(item.narrative, item.plan), /Graphs require topology layout/)
+})
 test('empty inventory explicitly needs a testing checks layout', () => {
   const item = structuredClone(genericCases[0]); item.narrative.slides[1].layout = 'summary'
   assert.throws(() => validateStoryboard(item.narrative, item.plan))
