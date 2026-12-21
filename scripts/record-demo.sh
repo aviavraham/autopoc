@@ -223,6 +223,12 @@ ${REPORT_ENV}
                   optional: true
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: "/etc/autopoc/google-sa/credentials.json"
+            - name: OPENCODE_CONFIG_CONTENT
+              valueFrom:
+                configMapKeyRef:
+                  name: autopoc-enmaas
+                  key: opencode.json
+                  optional: true
             - name: AUTOPOC_REVIEW_PROVIDER
               valueFrom:
                 secretKeyRef:

@@ -125,6 +125,12 @@ spec:
             # Path to the mounted SA credentials file
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: "/etc/autopoc/google-sa/credentials.json"
+            - name: OPENCODE_CONFIG_CONTENT
+              valueFrom:
+                configMapKeyRef:
+                  name: autopoc-enmaas
+                  key: opencode.json
+                  optional: true
             - name: AUTOPOC_REVIEW_PROVIDER
               valueFrom:
                 secretKeyRef:

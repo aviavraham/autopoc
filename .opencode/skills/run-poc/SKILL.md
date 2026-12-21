@@ -36,7 +36,7 @@ every remaining phase, including the blog.
    `references/executive-summary.md`, even if report/blog already completed.
 
 2. **Verify credentials** are available as environment variables:
-   - LLM: `ANTHROPIC_API_KEY` or (`VERTEX_PROJECT` + `VERTEX_LOCATION`)
+   - LLM: `ANTHROPIC_API_KEY`, Vertex project and location, or the EnMaaS provider in `OPENCODE_CONFIG_CONTENT` with `AUTOPOC_ENMAAS_API_KEY`. Check only whether credentials are present.
    - Fork target: `GITLAB_URL` + `GITLAB_TOKEN` + `GITLAB_GROUP` (or `GITHUB_TOKEN` + `GITHUB_ORG`)
    - Registry: `QUAY_ORG` + `QUAY_TOKEN` + `QUAY_USERNAME`
    - Cluster: `OPENSHIFT_TOKEN` + `OPENSHIFT_API_URL` (optional if in-cluster)

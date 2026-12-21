@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. Shared image rollout and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Full workflow and Drive publication validation pending |
 
 ## Architecture
 
@@ -2108,6 +2108,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Add the advisory demo comprehension reviewer and test edits against the OpenShell report | ✅ Implemented |
 | Integrate project-independent review into report publication and standalone recording | ✅ Implemented |
 | Feed reviewer findings into demo editing and deliver the independently improved cut at the original filename | ✅ Implemented and verified locally |
+| Configure Red Hat EnMaaS for OpenCode and the reviewer and verify API access from OpenShift | ✅ Claude Opus 5.5 verified |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2295,3 +2296,7 @@ The worker reviews its own run at canonical report publication. The standalone r
 Both generation paths feed the run’s report, timestamps and viewer findings to the editor before upload. Up to two attempts can extend actual footage or add a report-backed explanation. Each candidate goes through a fresh viewing pass. Only a verified improvement replaces the delivered file. The private journal records decisions and missing shots. An EnMaaS trial with a synthetic local queue counter corrected a false multi-region claim and moved the verdict from misleading to needs edits. The outstanding issue requires live footage of the removal. Image rollout and end-to-end Drive verification remain pending.
 
 The independent Omnigent trial reviewer accepted added project, deployment and scope explanations while identifying missing live evidence. Local verification passed 707 Python tests and 122 renderer tests, with 4 and 15 skipped respectively.
+
+### ✅ Configure Red Hat EnMaaS for the worker and reviewer
+
+The worker, recorder and scheduled Jobs accept an optional OpenCode ConfigMap. The API key comes from the project Secret. The OpenShift connectivity Job received HTTP 200 from `claude-opus-5-5`. A local OpenCode check used the same configuration and the Python suite passed 708 tests with four skipped. The full project run awaits a target repository.

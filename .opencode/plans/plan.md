@@ -1179,4 +1179,5 @@ tracking update on the same branch. No merge or production activation.
 | Add the advisory demo comprehension reviewer and test edits against the OpenShell report | ✅ Implemented |
 | Integrate project-independent review into report publication and standalone recording | ✅ Implemented |
 | Feed reviewer findings into demo editing and deliver the independently improved cut at the original filename | ✅ Implemented and verified locally |
+| Configure Red Hat EnMaaS for OpenCode and the reviewer and verify API access from OpenShift | ✅ Claude Opus 5.5 verified |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

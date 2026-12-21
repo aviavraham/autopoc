@@ -65,10 +65,20 @@ cp deploy/secrets.yaml.example deploy/secrets.yaml
 ```
 
 Required configuration:
-- **LLM**: Either `ANTHROPIC_API_KEY` or Vertex AI project settings
+- **LLM**: Anthropic, Vertex AI or Red Hat EnMaaS
 - **Registry**: `QUAY_ORG`, `QUAY_TOKEN` for Quay.io
 - **Forking**: `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_GROUP` or GitHub credentials
 - **Cluster**: OpenShift cluster access for deployments
+
+### Use Red Hat EnMaaS on OpenShift
+
+In the target project, set `AUTOPOC_ENMAAS_API_KEY`, `AUTOPOC_REVIEW_PROVIDER=enmaas` and `AUTOPOC_REVIEW_MODEL=claude-opus-5-5` in the `autopoc-credentials` Secret. Create the optional OpenCode provider configuration for the worker and recorder.
+
+```bash
+oc create configmap autopoc-enmaas --from-file=opencode.json=deploy/overlays/example/enmaas.json
+```
+
+The example selects Claude Opus 5.5 for OpenCode. The reviewer uses the model in the Secret. The API key stays in the Secret and the provider configuration references it by environment variable.
 
 ### Run
 
