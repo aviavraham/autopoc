@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks. Full workflow and Drive publication validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Integrated the shared reviewer in worker, renderer and standalone recording paths. Orca passed five checks under restricted-v2. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Integrated the shared reviewer in worker, renderer and standalone recording paths. Orca passed five checks under restricted-v2 and completed the worker review loop. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2110,6 +2110,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Feed reviewer findings into demo editing and deliver the independently improved cut at the original filename | ✅ Implemented and verified locally |
 | Configure Red Hat EnMaaS for OpenCode and the reviewer and verify API access from OpenShift | ✅ Claude Opus 5.5 verified |
 | Run the Orca server PoC on OpenShift and publish portable checks | ✅ Five checks passed |
+| Verify the Orca demo review and publish the report and blog | ✅ Completed with advisory edits |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2302,9 +2303,16 @@ The independent Omnigent trial reviewer accepted added project, deployment and s
 
 The worker, recorder and scheduled Jobs accept an optional OpenCode ConfigMap. The API key comes from the project Secret. The OpenShift connectivity Job received HTTP 200 from `claude-opus-5-5`. A local OpenCode check used the same configuration and the Python suite passed 708 tests with four skipped. Orca is the first live project trial with this provider.
 
-
 ### ✅ Run the Orca server PoC on OpenShift
 
 The worker ran AutoPoC revision `96b9b09` with its updated configuration and workflow mounted over the base image. OpenCode used the project EnMaaS provider. The operator staged the fork, removed a generated write to the system account database before building and handled public Git pushes outside the pod. The integrated registry served the UBI image for Orca v1.4.316. The first readiness probe could not find `ss`. AutoPoC recovered by checking the loopback socket in `/proc/net/tcp`.
 
 The original capture passed all five scenarios, including the CLI version and flags, runtime reachability, repository registration, Git worktree isolation and a terminal task with checkpoint and cleanup. A separate run of the [portable checks](https://github.com/aicatalyst-team/orca/tree/autopoc/autopoc/orca-server) also passed. The pod used temporary storage and no mounted service account token. No external agent session, inference, desktop client or persistent workspace was tested.
+
+### ✅ Verify the Orca demo review and publish the report and blog
+
+Run `7014f4b241d44ce083c063f46c04aa17` completed on OpenShift. OpenCode resumed from the phase checkpoint in a fresh session after the provider rejected conversation compaction. The worker captured six live chapters, shortened overlapping narration and produced a 168.68-second MP4. The independent EnMaaS reviewer assessed 48 timestamped frames and a transcript derived from the audio. Both attempted revisions received `needs edits`. The first overstated which checks were shown. The comparison flagged possible missing panels in the second. Neither qualified for replacement. The selected file matched the review digest, decoded fully and contained only video and audio.
+
+The operator verified the original evidence bundle and converted ten supplemental index entries into the collector's records format. Both archives verified with five passes. The extended bundle identifies a missing distributed trace. The [public artifact history](https://github.com/aicatalyst-team/orca/tree/autopoc-artifacts/runs/7014f4b241d44ce083c063f46c04aa17) contains the evaluation, plan, tests, report and blog. Public copies use portable project settings. Video, evidence and detailed feedback remain private. No Drive upload or separate executive rendering was attempted.
+
+Follow-up observations include a transcript timestamp beyond the duration of the rejected first revision, insufficient raw terminal evidence for the reviewer, and the OpenCode compaction error. The selected video's closing frames and audio timing were checked directly. The worker Job finished and its temporary role and binding were removed.
