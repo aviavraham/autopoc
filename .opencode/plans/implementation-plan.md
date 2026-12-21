@@ -286,6 +286,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
+| Phase 9: PR #67 artifact cleanup | Cleanup and verification ✅; review pending | Removed tracked run outputs and checked fork publication with local Git repositories; 379 Python and eight renderer tests passed |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -469,3 +470,16 @@ recommendations are not execution instructions.
 #### 8.5.3 Publish the reviewable feature branch — ✅ 3 November 2026
 - Pushed `codex/red-hat-presentation-branding`, opened [draft fork PR #3](https://github.com/aviavraham/autopoc/pull/3) targeting fork master and attached it to this chat. GitHub reports no conflicts; no fork CI checks are reported.
 - Updated renderer/configuration/workflow docs with local assets, v2/v1 compatibility, overflow handling and rollout requirements. No default branch was merged/pushed; deployed configuration is unchanged.
+
+## Phase 9: PR #67 Artifact Cleanup ✅
+
+### 9.1 Remove generated outputs from the review diff ✅
+
+- Removed the tracked presentation snapshots, run-specific Omnigent plan and coverage file. Ignored the local presentation directory and coverage file.
+- Switched the representative evidence test to the dedicated fixture and its recorded source digest.
+
+### 9.2 Verify project-fork publication and rerun tests ✅
+
+- PoC publication checks the fork in run state and stores sanitized evidence on its `autopoc-artifacts` branch even without a renderer. Reports link to rendered deliverables in Drive.
+- A two-remote Git smoke test rejected the upstream checkout and verified that the evidence archive reached only the fork.
+- Passed 379 Python tests (85.45% coverage), eight renderer tests, lint and type checks. [PR #67](https://github.com/aicatalyst-team/autopoc/pull/67) remains open for review.

@@ -18,7 +18,7 @@ import time
 import uuid
 from pathlib import Path
 
-from autopoc.artifacts import _git, _identifier, publish_artifacts
+from autopoc.artifacts import _git, _identifier, artifact_remote_url, publish_artifacts
 from autopoc.executive_inputs import CURRENT_TEMPLATE_VERSION, MAX_BYTES, verify_inputs
 
 ARTIFACTS = {
@@ -66,7 +66,7 @@ def _immutable_file(path: Path, raw: bytes) -> None:
 def load_checkpoint(repo: Path, run_id: str) -> dict | None:
     """Read a remote run checkpoint without changing the source checkout."""
     _identifier(run_id)
-    url = _git(repo, "remote", "get-url", "origin").stdout.strip()
+    url = artifact_remote_url(repo)
     with tempfile.TemporaryDirectory(prefix="autopoc-read-checkpoint-") as directory:
         checkout = Path(directory)
         _git(checkout, "init", "--quiet")
@@ -348,7 +348,7 @@ def recover_inputs(repo: Path, run_id: str, destination: Path, drive) -> Path:
         with tempfile.TemporaryDirectory(prefix="autopoc-git-inputs-") as directory:
             checkout = Path(directory)
             _git(checkout, "init", "--quiet")
-            url = _git(repo, "remote", "get-url", "origin").stdout.strip()
+            url = artifact_remote_url(repo)
             _git(checkout, "remote", "add", "origin", url)
             _git(checkout, "fetch", "--quiet", "--depth=1", "origin", backup["commit"])
             ref = f"FETCH_HEAD:{backup['path']}"
@@ -687,6 +687,9 @@ def register_cluster_commands(subparsers) -> None:
     def command(args: argparse.Namespace) -> None:
         from autopoc.executive_inputs import seal_inputs
 
+        if args.command != "executive-seal" and args.fork_url is not None:
+            artifact_remote_url(args.repo, fork_url=args.fork_url)
+
         if args.command == "executive-seal":
             path = seal_inputs(
                 args.evidence,
@@ -766,6 +769,7 @@ def register_cluster_commands(subparsers) -> None:
             name, help="Reconcile executive artifacts without rerunning PoC tests"
         )
         parser.add_argument("--repo", type=Path, required=True)
+        parser.add_argument("--fork-url", help="Verify origin against the recorded PoC fork URL")
         parser.add_argument("--run-id", required=True)
         if name == "executive-recover":
             parser.add_argument("--output-dir", type=Path, required=True)
@@ -776,6 +780,7 @@ def register_cluster_commands(subparsers) -> None:
         "executive-dispatch", help="Publish inputs and reconcile an isolated renderer Job"
     )
     dispatch.add_argument("--repo", type=Path, required=True)
+    dispatch.add_argument("--fork-url", help="Verify origin against the recorded PoC fork URL")
     dispatch.add_argument("--inputs", type=Path, required=True)
     dispatch.add_argument("--namespace", required=True)
     dispatch.add_argument("--folder-id")

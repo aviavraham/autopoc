@@ -193,6 +193,8 @@ def test_cli_registration_publishes_json_and_sanitizes_failure(repository, tmp_p
             "artifact-publish",
             "--repo",
             str(repository[0]),
+            "--fork-url",
+            str(tmp_path / "wrong.git"),
             "--run-id",
             "run",
             "--kind",
@@ -201,6 +203,13 @@ def test_cli_registration_publishes_json_and_sanitizes_failure(repository, tmp_p
             f"report.md={payload}",
         ]
     )
+    with pytest.raises(SystemExit) as error:
+        args.func(args)
+    assert error.value.code == 1
+    assert "recorded PoC fork" in capsys.readouterr().err
+    assert git(repository[1], "branch", "--list", "autopoc-artifacts") == ""
+
+    args.fork_url = str(repository[1])
     args.func(args)
     assert json.loads(capsys.readouterr().out)["path"].startswith("runs/run/report/")
     args.file = ["report.md=/nonexistent/token-secret"]

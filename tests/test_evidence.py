@@ -271,11 +271,8 @@ def test_representative_fixtures(tmp_path, name, passed, failed):
     if name == "omnigent":
         assert result["provenance"]["kind"] == "reconstructed-state"
         assert "historical_retry_history_missing" in result["coverage_gaps"]
-        source = (
-            Path(__file__).parent.parent
-            / "presentations/omnigent-2026-10-20/public/evidence/test-results.json"
-        )
-        assert (fixture / "original-test-results.json").read_bytes() == source.read_bytes()
+        original = (fixture / "original-test-results.json").read_bytes()
+        assert hashlib.sha256(original).hexdigest() == result["provenance"]["source_sha256"]
 
 
 def test_raw_output_nested_state_and_provenance_omitted(tmp_path):

@@ -307,7 +307,7 @@ def test_dispatch_exits_nonzero_when_renderer_admission_fails(repository, tmp_pa
 
     from autopoc import executive_cluster
 
-    source, _ = repository
+    source, remote = repository
     run = tmp_path / "run"
     run.mkdir()
     drive = Drive()
@@ -324,6 +324,8 @@ def test_dispatch_exits_nonzero_when_renderer_admission_fails(repository, tmp_pa
             "executive-dispatch",
             "--repo",
             str(source),
+            "--fork-url",
+            str(tmp_path / "wrong.git"),
             "--inputs",
             str(package(run)),
             "--namespace",
@@ -334,6 +336,11 @@ def test_dispatch_exits_nonzero_when_renderer_admission_fails(repository, tmp_pa
             "0",
         ]
     )
+    with pytest.raises(ValueError, match="recorded PoC fork"):
+        args.func(args)
+    assert not drive.files
+
+    args.fork_url = str(remote)
     with pytest.raises(SystemExit) as exit_info:
         args.func(args)
     assert exit_info.value.code == 1

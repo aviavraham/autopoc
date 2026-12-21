@@ -57,7 +57,7 @@ evaluate:
 # Phase 3: Fork
 fork:
   status: "pending"
-  fork_repo_url: ""           # URL of the fork
+  fork_repo_url: ""           # Credential-free URL of the project fork
   fork_target: ""             # gitlab | github
   gitlab_repo_url: ""         # GitLab-specific URL (if applicable)
 
@@ -153,10 +153,11 @@ poc_report:
 # Evidence extension: independent of PoC phase cursor and test outcomes
 evidence:
   status: "pending"            # pending | collected | incomplete | failed
-  bundle_path: ""              # Local archive, not durable publication
+  bundle_path: ""              # Local verified evidence archive
   archive_sha256: ""
   eligible_for_render: false
   coverage_gaps: []
+  publication: {}              # Revision, path and commit in the project fork
 
 # Executive extension, reconciled independently on every resume
 executive_summary:

@@ -189,7 +189,7 @@ Details: [Presentation session handoff and automation plan](../../docs/report-pr
 | Generate and verify a sample Slidev presentation and PDF headlessly | ✅ Done — 14 main slides plus 4 appendix slides, including animated TopoLoop setup and scenario walkthroughs, static browser build and 18-page PDF |
 | Evaluate recording/composition | Executive recording transferred to Phase 6; UI clip composition is optional later work |
 
-Sample: `presentations/omnigent-2026-10-20/`. Original browser traces and UI
+See the [Omnigent fork](https://github.com/aicatalyst-team/omnigent/tree/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6) for original run documents. Original browser traces and UI
 recordings were not captured by this run's five HTTP checks. The included UI
 screenshot is explicitly a later observation. The Phase 1 executive video
 records the presentation and does not depend on original UI clips.
@@ -262,3 +262,11 @@ local only while the production service-account credential is repaired.
 | Publish new renderer digest, validate restricted OCP behavior and roll out worker/renderer | Pending; local validation does not establish OCP deployment/publication |
 
 Design: [Red Hat presentation branding](../../docs/superpowers/specs/2026-11-03-red-hat-presentation-branding-design.md).
+
+## Phase 9: PR #67 Artifact Cleanup ✅
+
+| Task | Status |
+|------|--------|
+| Remove generated PoC outputs from the PR and ignore future local presentation and coverage files | ✅ Done |
+| Publish verified run evidence to the recorded project fork and verify remote enforcement | ✅ Done |
+| Rerun Python and renderer tests | ✅ 379 Python tests and eight renderer tests passed |

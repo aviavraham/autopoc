@@ -96,7 +96,13 @@ logs/media are excluded from this initial schema. Historical imports explicitly
 retain gaps instead of replaying tests. Evidence ZIPs are limited to 20 MiB;
 the sealed render envelope is limited to 24 MiB.
 
-The first recovery commit also retains the verified sealed envelope in Git;
+AutoPoC stores versioned run documents and verified evidence on the project's
+fork under the `autopoc-artifacts` branch. Pass the credential-free fork URL
+as `--fork-url` when publishing or reconciling, including after moving a checkout
+to a new workspace. The report revision in the fork links to the rendered
+deliverables in the configured Drive folder.
+
+The first recovery commit also retains the verified sealed envelope in the fork;
 later checkpoints reference that immutable backup. Drive receives sealed inputs
 before rendering and receives output binaries afterward. Per-output intent and
 receipt slots permit recovery when an upload finishes before its receipt does.

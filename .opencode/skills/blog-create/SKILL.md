@@ -188,21 +188,24 @@ Read `references/scoring.md` for full rules.
 5. Generate `blog-preview.html` using template from `assets/blog-template.html` -- read `references/html-preview-guide.md` for conversion rules (includes Mermaid rendering)
 6. Stage sanitized, validated final artifacts outside the source checkout under
    `$WORK_DIR/evidence/$RUN_ID/staging/blog/`. In PoC mode reuse the existing
-   `project.run_id` from `poc-state.yaml`. For a standalone blog initialize and
-   persist a UUID run ID once, then reuse it on resume.
+   `project.run_id` and `fork.fork_repo_url` from `poc-state.yaml`. In standalone
+   mode keep the generated files in the workspace unless a project fork is
+   explicitly provided. If publishing, initialize and persist a UUID run ID
+   once and reuse it on resume.
    Set `STAGING_DIR="$WORK_DIR/evidence/$RUN_ID/staging"` in both modes.
    Create the staging directory with private permissions. Copy `final.md` as `blog-post.md` and
    `seo.md` as `blog-seo.md` along with `blog-preview.html` before any branch
-   changes. Publish with the common append-only helper:
+   changes. When a fork is available, set `FORK_URL` to its credential-free URL
+   and publish with the common append-only helper:
    ```bash
    python -m autopoc.cli_tools artifact-publish \
-     --repo "$CLONE_PATH" --run-id "$RUN_ID" --kind blog \
+     --repo "$CLONE_PATH" --fork-url "$FORK_URL" --run-id "$RUN_ID" --kind blog \
      --file "blog-post.md=$STAGING_DIR/blog/blog-post.md" \
      --file "blog-seo.md=$STAGING_DIR/blog/blog-seo.md" \
      --file "blog-preview.html=$STAGING_DIR/blog/blog-preview.html"
    ```
    Save the returned revision, path and commit in state. The helper uses a separate
-   temporary repository based on the current remote artifact head, creates an
+   temporary repository based on the project's current fork artifact head, creates an
    orphan branch if absent, and appends under `runs/<run_id>/blog/<revision>/`.
    It updates the blog head with an ordinary push and bounded conflict retries.
    Never reset, stash, switch or force-push the source checkout for artifact
