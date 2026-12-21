@@ -25,8 +25,10 @@ Automated Proof-of-Concept pipeline for deploying GitHub projects on OpenShift A
 ## Before You Start
 
 1. **Read the state file** if it exists: `$AUTOPOC_WORK_DIR/poc-state.yaml` (default work dir: `/workspace` in pods, `/tmp/autopoc` locally). If a state file exists with completed phases, resume from the last incomplete phase.
-   First reconcile any independent executive checkpoint following
+   Reconcile any independent executive checkpoint following
    `references/executive-summary.md`, even if report/blog already completed.
+   If the report is staged and the fork is recorded, retry missing evidence
+   collection or publication as described in Phase 10.
 
 2. **Verify credentials** are available as environment variables:
    - LLM: `ANTHROPIC_API_KEY` or (`VERTEX_PROJECT` + `VERTEX_LOCATION`)
@@ -93,14 +95,29 @@ chmod 700 "$STAGING_DIR"
 
 Immediately copy generated evaluation, plan and report documents to this staging
 area before any checkout/branch change. Publish only sanitized and validated
-copies. All plan/test/report/blog writers use `artifact-publish`: it creates a
-separate temporary Git repository from the current remote `autopoc-artifacts`
-head (or an orphan branch when absent), appends immutable content revisions at
+copies. Keep run-specific plans, reports, evidence and presentation output in the
+run workspace. For Git publication, load `FORK_URL` from `fork.fork_repo_url` in
+state and pass `--fork-url "$FORK_URL"` with the project's fork checkout. If the
+fork is missing or `origin` disagrees, record the publication failure and keep
+the staged files for retry. The `artifact-publish` helper creates a separate
+temporary Git repository from the fork's current `autopoc-artifacts` head
+(or an orphan branch when absent), appends immutable content revisions at
 `runs/<run_id>/<kind>/<revision>/`, updates per-kind head pointers, and performs
 ordinary pushes with bounded conflict retries. Never reset, stash, switch or
 force-push the source checkout to publish artifacts. Save returned revision,
 path and commit in state. Publication failures remain explicit and never erase
 previous artifacts or change test outcomes.
+
+During intake/planning, build, apply and execution, also retain useful original
+analysis, test definitions, build/apply logs, selected deployment exports and
+captured trace excerpts under this private staging area. Do this when the phase
+produces them, before pod/checkout cleanup; never rerun a test or fetch a new
+trace to illustrate a completed PoC. Keep original file SHA-256 and run/capture
+identity in a private `supplemental-index.json`; see
+`references/executive-summary.md` for the descriptor and publication boundary.
+Use `capture: original`, `later_observation` or `synthetic` accurately. Record
+deliberate excerpt line ranges, and distinguish declared setup from observed
+resources. Do not stage Secret exports or credentials as presentation evidence.
 
 
 **Update the state file after completing each phase.** This is critical for:
@@ -165,9 +182,7 @@ At least one component identified. If zero components found, set error and stop.
 
 4. Update `poc-state.yaml` with evaluation results. Write the sanitized evaluation
    document immediately to `$STAGING_DIR/evaluation.md` outside the checkout.
-   Once the fork remote exists, publish it through `artifact-publish --kind evaluation`
-   with `--file "evaluation.md=$STAGING_DIR/evaluation.md"`, the saved run ID and
-   repository path. Record publication separately from the evaluation outcome.
+   Publish it after Phase 3 configures the fork remote.
 
 ### Exit condition
 Evaluation written (or skipped on failure). Pipeline continues regardless.
@@ -318,7 +333,16 @@ Evaluation written (or skipped on failure). Pipeline continues regardless.
    git push origin --tags --force
    ```
 
-4. Update `poc-state.yaml` with fork URL, target, and `autopoc` write branch.
+4. Update `poc-state.yaml` with the credential-free fork URL in
+   `fork.fork_repo_url`, the target, and the `autopoc` write branch. Read
+   `FORK_URL` from that field for every later publication, including on resume.
+5. If `$STAGING_DIR/evaluation.md` exists, publish it to the fork:
+   ```bash
+   python -m autopoc.cli_tools artifact-publish \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --fork-url "$FORK_URL" \
+     --run-id "$RUN_ID" --kind evaluation --file "evaluation.md=$STAGING_DIR/evaluation.md"
+   ```
+   Record publication separately from the evaluation and fork outcomes.
 
 ### Exit condition
 Fork URL recorded in state.
@@ -352,7 +376,8 @@ Fork URL recorded in state.
    cd "$WORK_DIR/repos/$PROJECT_NAME"
    cp "poc-plan.md" "$STAGING_DIR/poc-plan.md"
    python -m autopoc.cli_tools artifact-publish \
-     --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind plan \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --fork-url "$FORK_URL" \
+     --run-id "$RUN_ID" --kind plan \
      --file "poc-plan.md=$STAGING_DIR/poc-plan.md"
    ```
 
@@ -749,7 +774,8 @@ All pods healthy and service URLs recorded.
    cd "$WORK_DIR/repos/$PROJECT_NAME"
    cp "poc_test.py" "$STAGING_DIR/poc_test.py"
    python -m autopoc.cli_tools artifact-publish \
-     --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind tests \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --fork-url "$FORK_URL" \
+     --run-id "$RUN_ID" --kind tests \
      --file "poc_test.py=$STAGING_DIR/poc_test.py"
    ```
 
@@ -817,7 +843,8 @@ Test results recorded in state (pass or fail).
    cd "$WORK_DIR/repos/$PROJECT_NAME"
    cp "poc-report.md" "$STAGING_DIR/poc-report.md"
    python -m autopoc.cli_tools artifact-publish \
-     --repo "$WORK_DIR/repos/$PROJECT_NAME" --run-id "$RUN_ID" --kind report \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --fork-url "$FORK_URL" \
+     --run-id "$RUN_ID" --kind report \
      --file "poc-report.md=$STAGING_DIR/poc-report.md"
    ```
 
@@ -840,10 +867,17 @@ Test results recorded in state (pass or fail).
    independent `evidence` block. Record sanitized collection errors there and
    continue to the optional blog without changing test outcomes. A missing or
    empty report is ineligible; an incomplete validation remains incomplete in
-   the summary. Collection is local, not durable publication. On startup/resume,
-   retry missing collection from staged inputs even after report/blog completion.
-   Full executive rendering/publication uses the separate extension checkpoint;
-   never claim a presentation or video exists from an evidence bundle alone.
+   the summary. Publish the verified evidence archive even when the renderer
+   is unavailable, using the `bundle_path` returned by `evidence-create`:
+   ```bash
+   python -m autopoc.cli_tools artifact-publish \
+     --repo "$WORK_DIR/repos/$PROJECT_NAME" --fork-url "$FORK_URL" \
+     --run-id "$RUN_ID" --kind evidence --file "evidence.zip=$EVIDENCE_ZIP"
+   ```
+   Save the returned revision, path and commit under `evidence.publication`.
+   On startup/resume, retry missing collection or publication from staged inputs
+   even after report/blog completion. Track publication errors separately from test
+   outcomes. Full rendering uses the independent executive checkpoint.
 
 9. **Generate the executive presentation and silent video** following
    `references/executive-summary.md` when a renderer digest and durable storage
@@ -871,9 +905,14 @@ Report written and committed.
  3. The blog-create skill handles the content generation (draft, review loop, finalize).
  4. **Run Vale linting on final blog post:**
     ```bash
-    cd "$WORK_DIR/repos/$PROJECT_NAME/.autopoc/blog"
-    vale --output=JSON final.md 2>/dev/null || true
+    vale --output=JSON "$WORK_DIR/repos/$PROJECT_NAME/.autopoc/blog/final.md" 2>/dev/null || true
     ```
+    Do not `cd` into the workspace first. Vale finds `.vale.ini` by walking up
+    from the working directory, and `$WORK_DIR` is the run PVC, which never
+    reaches the image's `/opt/autopoc`. That is what produced the E100
+    "missing .vale.ini" in the 9 November OpenShell run while plan and report
+    linting, which pass absolute paths from the image working directory,
+    both succeeded.
  5. **MANDATORY — Upload to Google Docs (if GOOGLE_DOCS_FOLDER_ID is set):**
     Do NOT skip this step. After committing the blog to the artifacts branch,
     run the upload command before moving on to sheet write-back or the next PoC.

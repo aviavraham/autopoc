@@ -361,7 +361,7 @@ otherwise retain an explicit partial, failed, skipped or storage-blocked state.
 
 - [Session handoff](../../report-presentation-plan.md)
 - [Evidence collector plan](../plans/2026-10-26-presentation-evidence.md)
-- [Sample presentation](../../../presentations/omnigent-2026-10-20/README.md)
+- [Sample executive presentation (browser ZIP)](https://drive.google.com/file/d/1-SH0tZxZBpoSfUkYxTN7l9vBf9UT7FxQ/view)
 - [Current run-poc skill](../../../.opencode/skills/run-poc/SKILL.md)
 - [Existing recorder](../../../.opencode/skills/record-demo/SKILL.md)
 - [Slidev export documentation](https://sli.dev/guide/exporting.html)

@@ -2,7 +2,7 @@
 
 Updated: 8 November 2026.
 
-## Kokoro narration planning — 8 November 2026
+## Kokoro narration implementation — 8 November 2026
 
 The user selected Heart (`af_heart`) after a local CPU audition and requested
 video length proportional to PoC scope/complexity. The agreed story covers
@@ -14,8 +14,10 @@ The [new design](superpowers/specs/2026-11-08-kokoro-narrated-video-design.md)
 and [eight-task implementation plan](superpowers/plans/2026-11-08-kokoro-narrated-video.md)
 cover offline renderer-only speech, source-backed visible/spoken text, variable
 slides/timing, version compatibility and durable recovery. Independent builder
-review found no important gaps. This is planning, not implemented narration or
-rollout; plan review/execution choice remains pending. Google TTS-only and fixed
+review found no important gaps. The user approved implementation on 8 November. Supplemental evidence and reviewed
+storyboard contracts are implemented on `codex/kokoro-narration`; authoring and configured-model content examples are also verified. Offline
+speech, rendering and full worker/cluster acceptance work are in progress. Narration rollout
+is not yet claimed. Google TTS-only and fixed
 six-slide/two-minute wording below describes the earlier silent milestone.
 Kokoro does not resolve Google Drive publication credentials.
 
@@ -102,7 +104,7 @@ slide was visually inspected. This validates offline OCP rendering, not the full
 worker/model-review/service-account-publication path.
 
 Outputs are saved at
-`/home/aavraham/chatgpt/repositories/autopoc/presentations/omnigent-2026-10-20/output/ocp-executive-2026-10-28-2/`.
+`presentations/omnigent-2026-10-20/output/ocp-executive-2026-10-28-2/`.
 The initial new attempt confirmed that ConfigMap input symlinks are rejected;
 the passing harness copies that sanitized sealed ZIP to a regular scratch file,
 as production verified downloads do. Path-validation policy was not weakened.
@@ -143,7 +145,7 @@ The full six-scene reference was rendered locally using the published image:
 119.966667-second silent H264, 1280×720, 30 fps, six-page PDF and both ZIPs.
 Elapsed rendering time was 226.673 seconds with a 2,046,562,304-byte cgroup
 memory peak. All output hashes were checked after export. Output directory:
-`/home/aavraham/chatgpt/repositories/autopoc/presentations/omnigent-2026-10-20/output/executive-2026-10-26/`.
+`presentations/omnigent-2026-10-20/output/executive-2026-10-26/`.
 Sealed inputs have SHA-256
 `f7be9f5a0db2af6ac1124f65630fce0644a257f52937fdb3b0c29789dbfbf901`.
 These are presentation renders from archived evidence, not another PoC execution.
@@ -263,8 +265,8 @@ The original job ran from `2026-10-20T06:42:35Z` to
 `2026-10-20T08:17:06Z`: **94 minutes 31 seconds**, including report/blog
 finalization. The first image build failed on a `tmux` dependency; a
 server-only Dockerfile variant built successfully on the second attempt.
-The deployed image digest and build times are in
-[run-summary.json](../presentations/omnigent-2026-10-20/public/evidence/run-summary.json).
+See the [original PoC report](https://github.com/aicatalyst-team/omnigent/blob/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6/poc-report.md)
+for more on the run and deployment.
 
 All five HTTP checks passed: health, version, server info, root HTML, and login
 page HTML. These establish pre-auth reachability and expected response text.
@@ -279,97 +281,13 @@ used SQLite on `emptyDir`; a later pod annotation showed `restricted-v2`
 despite the report's `restricted-v3` claim. The archived manifest and source
 branch also differed from the corrected live deployment. Keep those
 discrepancies visible when generating conclusions; do not silently repair
-historical evidence. The [sample README](../presentations/omnigent-2026-10-20/README.md)
-records the detailed limitations.
+historical evidence.
 
-## Files to reuse and how to reproduce the sample
+## Reference artifacts
 
-All paths below are under
-[`presentations/omnigent-2026-10-20/`](../presentations/omnigent-2026-10-20/):
-
-- [slides.md](../presentations/omnigent-2026-10-20/slides.md) and
-  [style.css](../presentations/omnigent-2026-10-20/style.css): stakeholder
-  narrative, source-linked notes, red/charcoal styling, and static diagrams.
-- [RunTopoLoop.vue](../presentations/omnigent-2026-10-20/components/RunTopoLoop.vue):
-  reusable Slidev integration, accessibility controls, and PDF still frames.
-- [setup spec](../presentations/omnigent-2026-10-20/specs/omnigent-setup.ts) and
-  [scenario spec](../presentations/omnigent-2026-10-20/specs/omnigent-scenarios.ts):
-  Omnigent-specific graph and scenario mapping. The latter reads archived
-  test JSON; neither spec is a general resource-discovery implementation.
-- [vendor provenance](../presentations/omnigent-2026-10-20/vendor/topoloop/UPSTREAM.md):
-  pinned runtime and licensing. Keep project-specific changes outside it.
-- [evidence index](../presentations/omnigent-2026-10-20/public/evidence/index.json):
-  claim/source mapping and hashes, alongside reports, manifests, result JSON,
-  selected events, and compressed sanitized logs.
-
-### Run locally over HTTP
-
-Requires Node.js 22.18 or newer and npm. From the AutoPoC repository root,
-install the pinned dependencies and start Slidev's development HTTP server:
-
-```bash
-cd presentations/omnigent-2026-10-20
-npm ci
-npm run dev
-```
-
-Open <http://localhost:3030/> in your browser. Presenter mode is
-<http://localhost:3030/presenter/>. Editing `slides.md` or `style.css`
-refreshes the development preview.
-
-To serve the built website instead, stop the development server with
-**Ctrl+C**, then run these commands from the same presentation directory:
-
-```bash
-npm run build
-npm run preview
-```
-
-Open <http://localhost:4173/>. This uses Vite's local HTTP server to serve
-`dist/`. Keep the terminal running while viewing either preview; **Ctrl+C**
-stops the server. If using a separate terminal, change into
-`presentations/omnigent-2026-10-20/` before running the commands.
-
-These localhost URLs work on the computer running the server and are not
-publicly hosted links. No container or cluster connection is needed to serve
-the saved presentation. Open the HTTP URL rather than opening
-`dist/index.html` directly as a file.
-
-### Export and package
-
-From the presentation directory:
-
-```bash
-npm run build
-npm run export -- --executable-path /usr/bin/google-chrome --timeout 120000
-mkdir -p output
-zip -qr output/omnigent-presentation.zip slides.md style.css package.json package-lock.json README.md .gitignore components specs vendor public dist output/omnigent-autopoc.pdf
-unzip -t output/omnigent-presentation.zip
-```
-
-The PDF command assumes Chrome is installed at that path; otherwise use
-`npm run export` with Playwright's installed Chromium. Where system Chrome
-is used and a browser download is unavailable, install with
-`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci`.
-
-Outputs are `dist/`, `output/omnigent-autopoc.pdf`, and
-`output/omnigent-presentation.zip`.
-Deploy `dist/` to a server with SPA fallback for a durable browser URL;
-opening the HTML directly through `file:` is unsupported.
-See [Slidev export](https://sli.dev/guide/exporting.html) and
-[hosting](https://sli.dev/guide/hosting).
-
-Browser animation loops are 30 and 50 seconds. PDF frames are fixed at
-7 seconds for setup and 47 seconds for scenarios, with all five outcomes
-retained in the status board. CPU-only browser QA used SwiftShader flags;
-headless PDF export worked with system Chrome. The renderer still needs
-validation inside the intended OpenShift container environment.
-
-Private collection scratch is outside the repository, at workspace
-`.tmp/omnigent-presentation/`. Raw logs are excluded from delivery. Its
-one-off `collect.py` is not a production interface and should not be rerun
-over the committed bundle: it predates the TopoLoop index additions and can
-overwrite them. Build a versioned collector instead.
+The original [PoC documents and test script](https://github.com/aicatalyst-team/omnigent/tree/f2d3c4d8183de4d67f5a2cb3135c3b653211f6e6)
+are pinned in the Omnigent fork. See the [renderer guide](../renderer/README.md)
+for local rendering and the executive reference links above for published media.
 
 ## Proposed AutoPoC integration
 
@@ -528,3 +446,89 @@ artifact retention, and web-hosting choice remain engineering decisions.
 Slidev's documented CLI exports are not a video pipeline; headless recording
 and ffmpeg encoding are separate steps in the new design. See
 [recording](https://sli.dev/features/recording).
+
+## Kokoro engineering acceptance completed — 8 November 2026
+
+Implementation and the single independent whole-branch review are complete.
+The two Important review findings were corrected with failing-then-passing
+regressions: results diagrams retain exact structured totals, and a PDF-only
+failure does not block a valid narrated video. No Critical or Minor findings
+remain. See [measured acceptance](validation/kokoro-narration-2026-11-08.json)
+for exact input/image/model/output hashes, resources, timing and ruling records.
+
+The core pipeline produced eight-slide failed/incomplete evidence (50.367s),
+eight-slide archived Omnigent evidence (159.367s), and a deliberately verbose
+12-slide synthetic stress case (327.2s). All used empty writable caches,
+read-only root, arbitrary nonroot UID, no network, 2 CPU and a 4GiB limit. The
+stress render took 853.337s, peaked at 4,095,840,256 cgroup bytes and used
+124,863,213 scratch bytes. It is a duration/encoding stress fixture, not a
+recommended stakeholder script. These are representative measurements; keep
+the resource profile provisional for future larger cases.
+
+The final reviewed renderer is
+`quay.io/aicatalyst/autopoc-executive-renderer@sha256:2910f7cc410050017326bc79f4ac307c960d3003521e335f1468ccfeecd90fb3`.
+Full long/failed timing acceptance used the recorded core exact-frame image;
+the final image's two isolated review corrections received actual offline
+browser regressions and the same 14 actual FFmpeg tests. Omnigent was rerun
+end-to-end on the reviewed image locally (373.815s,3,417,628,672 peak bytes)
+and on OpenShift (352.369s,2,103,570,432 peak bytes). The cluster Job completed
+under `restricted-v2`, assigned nonroot UID, read-only root, no API token,
+2 CPU/4Gi/8Gi scratch/10Gi ephemeral storage and deny-all egress; an actual
+external connection probe was blocked. Artifacts were retrieved, hashed,
+fully decoded and recovered before the temporary resources were removed.
+
+Checked all 28 acceptance PDF pages and 84 cut/midpoint frames. Exact reviewed
+text, sentence/scene WAV hashes, offsets, frame counts and model identity survive
+source-ZIP extraction. A real delayed browser capture exposed wall-clock
+trimming and fractional-frame loss; regression tests now require exact scene
+and final frame totals. Audio is concatenated as padded PCM before one AAC
+encode, with full final decoding and <=0.25s stream-duration agreement.
+
+Supported checks: 482 Python tests at 86.24% coverage, Ruff/Pyright, 35 default
+Node checks (five optional image integration cases), 14 actual FFmpeg checks
+and two actual result-diagram browser checks. The generated 95-package renderer
+lock installs with hashes; 94 normalized software pins, including CPU Torch's
+base version, audit clean. The direct English-model wheel remains outside PyPI
+advisory coverage and is upstream/hash-verified. The worker does not install
+Torch/Kokoro. No PoC tests were replayed.
+
+Actual missing-asset, forced termination, 75s process timeout, 4GiB child OOM and
+speech-stage disk-full injections retained valid source/deck/PDF/summary and
+failed the video. The disk test filled a dedicated 16 MiB temporary filesystem;
+it does not assert that artifacts can be written to a completely full output
+volume. Deterministic tests cover script/audio tampering, admission failure,
+immutable upload retry, changed environment, worker deletion and late completion.
+
+Drive refresh with the existing service-account credential still fails
+`invalid_grant`; durable Drive publication and live cloud reconciliation remain
+blocked. Human listening/pronunciation review also remains an explicit gate,
+and is not claimed by automated decoding or text checks. Merge and live worker
+configuration need user approval. The feature is a [stacked draft PR](https://github.com/aviavraham/autopoc/pull/4)
+on the approved planning branch, depending on the presentation branding work.
+No live worker configuration, credentials or PoC outcomes were changed.
+
+
+On 10 November 2026 the user listened to actual pinned Heart samples and selected
+“auto P-O-C” for the written name AutoPoC. The whole-name lexicon entry is
+`ˈɔTOpˈiˈOsˈi`; the standalone PoC entry remains separate. The pinned model and
+actual inline G2P preserve the `T` flap despite its absence from Misaki's exported
+American vocabulary. Only that measured symbol extends the accepted inventory.
+This changes synthesis only: reviewed sentences, transcript and captions retain
+AutoPoC exactly. A changed lexicon requires a new sealed review hash. Previous
+sealed inputs retain their original pronunciation identity and image pin.
+
+Generic template-4 local image acceptance is recorded in
+`docs/validation/generic-poc-storytelling-2026-11-10.json`. Three independently
+reviewed synthetic GitHub-service, GitLab-CLI and Codeberg-library cases ran
+with actual Heart speech, offline, read-only, UID28128, 2 CPU and 4GiB memory.
+All five artifact kinds, exact embedded captions and PCM identities, frame
+counts, absence of the private slate, source ZIP rebuilds and visible layouts
+passed inspection. The source revision and published image digests are recorded
+separately for worker and renderer; no shared image configuration was activated.
+
+The renders took 352.903s, 239.793s and 195.768s; peak cgroup memory was
+3,352,420,352, 1,658,048,512 and 1,675,239,424 bytes respectively. These are
+synthetic local image measurements. Full-video human listening/final visual
+acceptance, the fresh isolated OpenShell cycle, Drive authorization/publication
+and explicit merge/live activation remain separate gates. Existing delivered
+media is preserved; these results do not establish a new OpenShift deployment.
