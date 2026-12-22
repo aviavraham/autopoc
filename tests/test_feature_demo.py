@@ -1017,3 +1017,37 @@ def test_credit_is_voiced_once_before_project_narration(tmp_path, monkeypatch):
     assert narrate()["cues"] == expected
     cues.write_text(json.dumps(expected))
     assert narrate()["cues"] == expected
+
+
+def test_project_context_is_distinct_from_deployment_results():
+    from autopoc.feature_demo import brief
+
+    state = passing_state()
+    assert brief(state)["project_context"] == {"description": "", "main_features": []}
+    state["intake"] = {
+        "repo_summary": "An editor for developers.",
+        "main_features": ["Organize tasks", "Review changes", "<script>", "x" * 161],
+    }
+    data = brief(state)
+    assert data["project_context"] == {
+        "description": "An editor for developers.",
+        "main_features": ["Organize tasks", "Review changes"],
+    }
+    assert not data["working_features"]
+
+
+def test_title_card_introduces_the_project_and_test_scope():
+    from autopoc.feature_demo import validate_storyboard
+    from autopoc.feature_recording import Terminal
+
+    overview = {"description": "An environment for coding agents.", "scope": "Only the server ran."}
+    story = validate_storyboard(storyboard(overview=overview), passing_state())
+    page = FakePage()
+    Terminal(page, dict(story, title="Project on OpenShift", strategy=[]), 0).intro()
+    assert page.cards()[0][3:5] == [
+        [overview["description"], story["pitch"]],
+        "PoC scope   /   Only the server ran.",
+    ]
+    for bad in ({}, dict(overview, description="<script>"), dict(overview, scope="x" * 91)):
+        with pytest.raises(ValueError, match="project description"):
+            validate_storyboard(storyboard(overview=bad), passing_state())

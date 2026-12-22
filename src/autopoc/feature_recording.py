@@ -179,11 +179,17 @@ class Recorder:
             {"event": "credit", "at": start, "end": self._now(), "voiceover": True}
         )
         story = self.story
-        count = len(story["chapters"])
-        lines = [f"Challenge: {story['problem']}", f"Solution: {story['pitch']}"]
-        footer = f"{count} major use case{'s' * (count > 1)}, live on OpenShift"
-        if story["strategy"]:
-            footer += " · Strategy fit: " + ", ".join(story["strategy"])
+        if overview := story.get("overview"):
+            lines = [overview["description"], story["pitch"]]
+            footer = "PoC scope   /   " + overview["scope"]
+            delay = 14000
+        else:
+            count = len(story["chapters"])
+            lines = [f"Challenge: {story['problem']}", f"Solution: {story['pitch']}"]
+            footer = f"{count} major use case{'s' * (count > 1)}, live on OpenShift"
+            if story["strategy"]:
+                footer += " · Strategy fit: " + ", ".join(story["strategy"])
+            delay = 13000 if "evidence" in story else INTRO_MS
         self._card(
             {"event": "intro"},
             "title",
@@ -191,7 +197,7 @@ class Recorder:
             story["title"],
             lines,
             footer,
-            13000 if "evidence" in story else INTRO_MS,
+            delay,
         )
         if "opening" in story:
             from autopoc.demo_opening import show_opening

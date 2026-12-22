@@ -26,7 +26,8 @@ intake:
   status: "pending"           # pending | in_progress | completed | failed
   local_clone_path: ""        # Absolute path to cloned repo
   repo_digest_path: ""        # Path to generated repo digest
-  repo_summary: ""            # 2-3 sentence project summary
+  repo_summary: ""            # 2-3 sentences from the tested revision's README
+  main_features: []           # 3-5 documented capabilities, separate from test results
   components:                 # Array of detected components
     - name: ""                # Component name
       language: ""            # Primary language (python, javascript, go, java, rust)

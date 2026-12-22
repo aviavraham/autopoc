@@ -27,7 +27,10 @@ The report MUST include ALL of these sections:
 
 ### 2. Project Analysis
 - Repository URL and project name
-- What the project does (repo_summary from state)
+- Explain the audience and purpose using `intake.repo_summary`. Summarize
+  `intake.main_features` as documented capabilities and link the README for
+  the evaluated revision. Name the component tested and any important
+  features outside this run. Reserve test verdicts for the results section.
 - Components table:
 
 | Component | Language | Build System | ML Workload | Port |

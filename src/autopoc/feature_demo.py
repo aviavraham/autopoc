@@ -106,6 +106,9 @@ def _strategy() -> tuple[list[str], dict[str, str]]:
 
 def brief(state: dict) -> dict:
     """Collect what AutoPoC's evaluation and plan found, as the source for the storyboard."""
+    intake = state.get("intake") or {}
+    summary = intake.get("repo_summary")
+    features = intake.get("main_features")
     evaluation = state.get("evaluate") or {}
     plan = state.get("poc_plan") or {}
     criteria, areas = _strategy()
@@ -116,6 +119,13 @@ def brief(state: dict) -> dict:
     }
     return {
         "audience": "Product managers, CTO office stakeholders and business unit managers",
+        # Documented capabilities are context, never proof of a passing scenario.
+        "project_context": {
+            "description": summary if short_plain_text(summary, 600) else "",
+            "main_features": [item for item in features if short_plain_text(item, 160)][:5]
+            if isinstance(features, list)
+            else [],
+        },
         "max_seconds": MAX_DEMO_SECONDS,
         "max_chapters": MAX_CHAPTERS,
         "evaluation": {
@@ -145,7 +155,8 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     labels = set((state.get("evaluate") or {}).get("capability_labels") or [])
     if (
         not isinstance(storyboard, dict)
-        or set(storyboard) - {"evidence", "opening"} != {"problem", "pitch", "takeaway", "chapters"}
+        or set(storyboard) - {"evidence", "opening", "overview"}
+        != {"problem", "pitch", "takeaway", "chapters"}
         or not all(
             short_plain_text(storyboard[key], 120) for key in ("problem", "pitch", "takeaway")
         )
@@ -173,6 +184,15 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
             raise ValueError("Use a capability label from AutoPoC's evaluation")
     if len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Storyboard chapter IDs must be unique")
+    if "overview" in storyboard:
+        overview = storyboard["overview"]
+        if (
+            not isinstance(overview, dict)
+            or set(overview) != {"description", "scope"}
+            or not short_plain_text(overview["description"], 100)
+            or not short_plain_text(overview["scope"], 90)
+        ):
+            raise ValueError("Expected a short project description and PoC scope")
     if "opening" in storyboard:
         from autopoc.demo_opening import validate_opening
 
@@ -366,6 +386,8 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
 
     if getattr(args, "require_opening", False) and "opening" not in storyboard:
         raise ValueError("New recordings require project context and a deployment diagram")
+    if getattr(args, "require_opening", False) and "overview" not in storyboard:
+        raise ValueError("New recordings require a project description and PoC scope")
     namespace = state["apply"]["namespace"]
     cluster = subprocess.run(
         ["oc", "get", "--raw", "/apis/route.openshift.io/v1", "--request-timeout=10s"],
