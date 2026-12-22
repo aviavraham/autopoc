@@ -1160,6 +1160,7 @@ tracking update on the same branch. No merge or production activation.
 | Voice the credit with Heart and transition to the project introduction | ✅ Complete |
 | Render and verify the full Orca demo with the approved voiced credit | ✅ Complete |
 | Run reviewer feedback and verified cut selection automatically on demo generation and local exports | ✅ Complete |
+| Automatically correct review citations and recover interrupted candidate reviews | ✅ Complete |
 | Run and record an agent-authored CLI or UI use case on a passing deployment | ✅ Implemented |
 | Link the verified video in the PoC report before teardown | ✅ Implemented |
 | Add the optional clip to the executive video | ✅ Implemented |

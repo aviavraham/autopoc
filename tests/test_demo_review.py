@@ -329,3 +329,22 @@ def test_citation_tolerance_cannot_extend_past_the_video(sandbox, monkeypatch):
     monkeypatch.setattr(media, "inspect_video", lambda *_: (0.9, True, []))
     monkeypatch.setattr(media, "sample_times", lambda *_: [0.8])
     assert "unobserved time" in review.review_demo(*sandbox)["reason"]
+
+
+def test_automatic_citation_repair_uses_observed_times_only(sandbox, monkeypatch):
+    ask = TestViewer.ask
+    corrections = []
+
+    def mistimed(self, instruction, data, schema, image=None):
+        response = ask(self, instruction, data, schema, image)
+        if schema is review.Comparison:
+            assert data["allowed_seconds"] == [0, 1, 3]
+            corrections.append(data["validation_feedback"])
+            if len(corrections) < 3:
+                response.takeaways[0].seconds = [92.5]
+        return response
+
+    monkeypatch.setattr(TestViewer, "ask", mistimed)
+    assert review.review_demo(*sandbox)["verdict"] == "clear"
+    assert len(corrections) == 3
+    assert "92.5" in corrections[-1] and "allowed_seconds" in corrections[-1]

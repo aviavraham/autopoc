@@ -97,6 +97,12 @@ def test_feedback_and_final_selection(tmp_path, monkeypatch, before, after, want
             assert len(requests) == count
         else:
             assert "selected" not in log
+            count = len(requests)
+            after = "clear"
+            resumed = demo_refine.refine(report, video, out, expected_video=original)
+            assert len(requests) == count
+            assert resumed["refinement"] == "improved"
+            assert video.read_bytes() == b"corrected"
 
 
 @pytest.mark.parametrize("voiced", [True, False])

@@ -219,11 +219,17 @@ def _compare(reviewer, report, viewer, correction):
     # The report's deployment and validation sections describe the PoC itself.
     report = report_content(report)
     headings = re.findall(r"^#{1,6}\s+(.+?)\s*$", report, re.MULTILINE) or ["Report"]
+    valid_times = {t for w in viewer["windows"] for t in w["panel_seconds"]}
+    valid_times.update(
+        t for w in viewer["windows"] for s in w["actual_transcript"] for t in (s["start"], s["end"])
+    )
     review = reviewer.ask(
         "Compare the frozen viewer account and observation windows with the PoC findings. "
         "Cover purpose, setup, each major use case, observed outcomes and material limits. "
         "Do not assess the report's publication history, links, descriptions of other recordings or incidental build details. "
-        "Cite an exact supplied heading and times from the relevant panel or speech segment. "
+        "Cite an exact supplied heading. Copy each seconds value exactly from allowed_seconds, "
+        "using only a relevant panel time or transcript boundary. Never estimate, interpolate, "
+        "round or use an elapsed time mentioned in prose. One accurate citation suffices. "
         "Separate what was shown on screen from checks reported separately. Flag claims of live proof without an observable result. "
         "Use narrated only when the audience actually hears that specific outcome. If evidence is missing, seconds may be empty. "
         "A missing demonstration, unreadable result or omitted caveat is an edit. A material contradiction requires "
@@ -233,14 +239,11 @@ def _compare(reviewer, report, viewer, correction):
         {
             "report": report,
             "headings": headings,
+            "allowed_seconds": sorted(valid_times),
             "viewer": viewer,
             "validation_feedback": correction,
         },
         Comparison,
-    )
-    valid_times = {t for w in viewer["windows"] for t in w["panel_seconds"]}
-    valid_times.update(
-        t for w in viewer["windows"] for s in w["actual_transcript"] for t in (s["start"], s["end"])
     )
     if {row.topic for row in review.takeaways} != {
         "purpose",
@@ -258,7 +261,10 @@ def _compare(reviewer, report, viewer, correction):
             or not any(abs(t - valid) <= 0.51 for valid in valid_times)
             for t in row.seconds
         ):
-            raise ValueError("Review cited an unobserved time")
+            raise ValueError(
+                f"Review cited an unobserved time in {row.topic}: {row.seconds}. "
+                "Recheck every citation against allowed_seconds."
+            )
         if row.evidence == "contradicted":
             row.severity = "material contradiction"
         if row.evidence == "missing" and row.severity == "none":
@@ -278,11 +284,11 @@ def _compare(reviewer, report, viewer, correction):
 
 def compare(reviewer, report, viewer):
     correction = ""
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             return _compare(reviewer, report, viewer, correction)
         except ValueError as exc:
-            if attempt:
+            if attempt == 2:
                 raise
             correction = str(exc)
     raise AssertionError("Unreachable")

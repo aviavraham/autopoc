@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Automatic reviewer feedback integrated ✅ | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. The generic Slidev and TopoLoop opening was verified locally with Orca. Updated worker rollout, separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Automatic feedback and review recovery verified ✅ | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. The generic Slidev and TopoLoop opening was verified locally with Orca. Updated worker rollout, separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -2092,6 +2092,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Voice the credit with Heart and transition to the project introduction | ✅ Complete |
 | Render and verify the full Orca demo with the approved voiced credit | ✅ Complete |
 | Run reviewer feedback and verified cut selection automatically on demo generation and local exports | ✅ Complete |
+| Automatically correct review citations and recover interrupted candidate reviews | ✅ Complete |
 | Record a live CLI or UI feature after all OpenShift PoC tests pass | ✅ Implemented |
 | Publish the reviewed clip and link it in the report before teardown | ✅ Implemented |
 | Append a reviewed clip to the executive slide video | ✅ Implemented |
@@ -2125,6 +2126,14 @@ merge, Drive publication or shared production activation is authorized here.
 | Verify and deliver the revised Orca demo on the existing deployment | ✅ Improved cut selected, advisory edits remain |
 | Introduce the project and animate its deployment before the live demo | ✅ Implemented and previewed with Orca |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
+
+### ✅ Review citation correction and candidate recovery
+
+The comparison step supplies exact observed timestamps and retries invalid
+citations with specific feedback, up to three comparisons. On resume the
+generator revalidates a saved plan for the matching input review and report.
+New media hashes require independent viewing. All 734 non-E2E tests passed
+with 86.48% coverage. Pyright and changed-file lint passed.
 
 ### ✅ Automatic review and editing for demo exports
 

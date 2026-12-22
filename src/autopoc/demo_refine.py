@@ -120,6 +120,16 @@ def refine(report: Path, video: Path, output: Path, **expected):
             "attempts": [],
             "status": "editing",
         }
+        # An incomplete candidate review can reuse the exact validated edit plan.
+        retry = (saved.get("attempts") or [{}])[-1]
+        retry_plan = None
+        if (
+            retry.get("retryable")
+            and saved.get("source") == original
+            and saved.get("report") == record["report"]
+            and retry.get("input_review") == baseline["path"]
+        ):
+            retry_plan = retry.get("generator_response")
         best, source, receipt = initial, video, baseline
         # Use the same filesystem as the deliverable so promotion is a single atomic rename.
         with tempfile.TemporaryDirectory(dir=video.parent, prefix=".demo-edit-") as scratch:
@@ -130,7 +140,12 @@ def refine(report: Path, video: Path, output: Path, **expected):
                     step = {"input_review": receipt["path"]}
                     record["attempts"].append(step)
                     _write(journal, record)
-                    plan = edit_plan(model, best, report_content(report.read_text()), rejected)
+                    content = report_content(report.read_text())
+                    if number == 1 and retry_plan:
+                        plan = demo_edit.EditPlan.model_validate(retry_plan)
+                        demo_edit.validate(plan, best["duration_seconds"], content)
+                    else:
+                        plan = edit_plan(model, best, content, rejected)
                     step["generator_response"] = plan.model_dump()
                     if not plan.edits:
                         break
