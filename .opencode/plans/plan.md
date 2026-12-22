@@ -1187,4 +1187,5 @@ tracking update on the same branch. No merge or production activation.
 | Re-record the Orca workflow with live deployment and cleanup evidence | ✅ Verified on OpenShift |
 | Sample brief terminal results between scene changes | ✅ Regression tested |
 | Keep uncertain visibility out of correction cards | ✅ Editor guidance updated |
+| Keep command typing on pace under worker load | ✅ Tested in Chromium on OpenShift |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

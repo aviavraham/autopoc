@@ -148,6 +148,9 @@ def test_cli_records_real_output_and_rejects_wrong_result(tmp_path, monkeypatch)
     output = terminal.cli(["cat", "result.txt"], caption="Read it back", expected="verified result")
     assert output == "verified result\n"
     assert page.shown().endswith("$ cat result.txt\nverified result\n")
+    # Typing a long command must not require a browser round trip per character.
+    typed = [v[0] for e, v in page.calls if "terminal.append" in e and v[1] == "command"]
+    assert len(typed) == 2 and typed[1] == "cat result.txt"
     commands = [e["command"] for e in terminal.timeline if e["event"] == "command"]
     assert commands[1] == "cat result.txt"
     with pytest.raises(ValueError, match="assertion failed"):

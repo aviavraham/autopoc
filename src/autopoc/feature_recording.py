@@ -311,12 +311,24 @@ class Terminal(Recorder):
 
     def _show(self, text: str, style: str = "") -> None:
         self.page.evaluate(
-            """([text, style]) => {
+            """async ([text, style]) => {
                 const terminal = document.getElementById('terminal');
                 const node = document.createElement('span');
                 node.className = style;
-                node.textContent = text;
                 terminal.append(node);
+                if (style === "command") {
+                    // Preserve the 16 ms typing pace without adding a Playwright
+                    // round trip for every character on a busy recording pod.
+                    const start = performance.now();
+                    for (;;) {
+                        const end = 1 + Math.floor((performance.now() - start) / 16);
+                        if (end >= text.length) break;
+                        node.textContent = text.slice(0, end);
+                        window.scrollTo(0, document.body.scrollHeight);
+                        await new Promise(resolve => setTimeout(resolve, 32));
+                    }
+                }
+                node.textContent = text;
                 window.scrollTo(0, document.body.scrollHeight);
             }""",
             [text, style],
@@ -375,9 +387,7 @@ class Terminal(Recorder):
             raise ValueError("Command contains sensitive data")
         event = {"event": "command", "at": self._now(), "command": command}
         self._show("$ ", "prompt")
-        for character in command:
-            self._show(character, "command")
-            self.page.wait_for_timeout(16)
+        self._show(command, "command")
         self._show("\n")
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         output = ""
