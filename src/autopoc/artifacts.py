@@ -197,6 +197,11 @@ def _command(args: argparse.Namespace) -> None:
             if not separator or name in files:
                 raise ArtifactError("Use unique NAME=PATH artifact files")
             files[name] = Path(source)
+        review = None
+        if args.state and args.kind == "report" and "poc-report.md" in files:
+            from autopoc.feature_demo import finalize_report_video
+
+            review = finalize_report_video(args.state, args.run_id, files["poc-report.md"])
         result = publish_artifacts(args.repo, args.run_id, args.kind, files, head_names=args.head)
     except ArtifactError as error:
         print(str(error), file=sys.stderr)
@@ -204,7 +209,7 @@ def _command(args: argparse.Namespace) -> None:
     if args.state and args.kind == "report" and "poc-report.md" in files:
         from autopoc.demo_review import review_published_demo
 
-        result["demo_review"] = review_published_demo(
+        result["demo_review"] = review or review_published_demo(
             args.state,
             rendered_report=files["poc-report.md"],
             run_id=args.run_id,

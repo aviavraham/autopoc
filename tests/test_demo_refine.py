@@ -261,3 +261,104 @@ def test_improvement_with_outstanding_capture_needs():
 
     accepted, assessment = demo_refine.improvement(Model(), report, report)
     assert accepted and assessment["resolved_findings"]
+
+
+@pytest.mark.parametrize("suffix", [".mp4", ".webm"])
+def test_local_export_reviews_each_new_cut_before_delivery(tmp_path, monkeypatch, suffix):
+    from autopoc.cli_tools import build_parser
+
+    report = tmp_path / "poc-report.md"
+    report.write_text("One worker was tested.")
+    source = tmp_path / ("source" + suffix)
+    destination = tmp_path / ("final" + suffix)
+    destination.write_bytes(b"previous")
+    seen = []
+
+    def refine(path, draft, root, *, expected_video):
+        assert path == report and sha(draft) == expected_video
+        seen.append(draft.read_bytes())
+        if len(seen) == 1:
+            assert destination.read_bytes() == b"previous"
+            draft.write_bytes(b"improved")
+            review = root / "review.json"
+            review.write_text(json.dumps({"sha256": {"video": sha(draft)}}))
+            return {"status": "complete", "path": str(review), "refinement": "improved"}
+        return {"status": "incomplete", "reason": "Service unavailable"}
+
+    monkeypatch.setattr(demo_refine, "refine", refine)
+    args = build_parser().parse_args(
+        ["demo-export", "--source", str(source), "--output", str(destination)]
+    )
+    source.write_bytes(b"first")
+    args.func(args)
+    assert destination.read_bytes() == b"improved"
+    source.write_bytes(b"new cut")
+    args.func(args)
+    assert destination.read_bytes() == b"new cut"
+    assert seen == [b"first", b"new cut"]
+    receipt = json.loads((tmp_path / "demo-reviews" / destination.name / "export.json").read_text())
+    assert receipt["demo_review"]["status"] == "incomplete"
+    assert not list((tmp_path / "demo-reviews").rglob("draft" + suffix))
+
+
+def test_narrated_draft_with_report_is_reviewed_without_upload(tmp_path, monkeypatch):
+    from tests.test_feature_demo import narration_setup, ready_report
+
+    _, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch, "captured")
+    reviews = ready_report(tmp_path, state, monkeypatch)
+
+    def speak(argv, **kwargs):
+        output = Path(argv[argv.index("--output") + 1])
+        output.mkdir()
+        (output / "feature-demo.mp4").write_bytes(b"voiced")
+
+    monkeypatch.setattr(feature_demo.subprocess, "run", speak)
+    state_path = tmp_path / "state.json"
+    receipt = feature_demo.narrate(state_path, state, digest, cues, draft=True)
+    assert receipt["review"]["verdict"] == "clear"
+    assert len(reviews) == 1 and not uploads
+    feature_demo.finalize_demo(state_path, state, tmp_path / "poc-report.md")
+    assert len(reviews) == len(uploads) == 1
+
+
+def test_review_failure_cannot_promote_unverified_media(tmp_path, monkeypatch):
+    video = tmp_path / "cut.mp4"
+    report = tmp_path / "poc-report.md"
+    video.write_bytes(b"original")
+    report.write_text("Matching report")
+
+    def outage(*args, **kwargs):
+        raise OSError("Review unavailable")
+
+    monkeypatch.setattr(demo_refine, "refine", outage)
+    receipt = demo_refine.export_demo(video, video, report)
+    assert receipt["demo_review"]["status"] == "incomplete"
+    assert video.read_bytes() == b"original"
+
+    def corrupted(report, draft, root, **kwargs):
+        draft.write_bytes(b"unverified")
+        return {"status": "incomplete"}
+
+    monkeypatch.setattr(demo_refine, "refine", corrupted)
+    with pytest.raises(ValueError, match="verified review"):
+        demo_refine.export_demo(video, video, report)
+    assert video.read_bytes() == b"original"
+
+
+def test_foreign_report_cannot_drive_edits(tmp_path):
+    state = passing_state()
+    clip = tmp_path / "demo.webm"
+    clip.write_bytes(b"recording")
+    state["feature_demo"] = {
+        "status": "captured",
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "path": str(clip),
+        "sha256": sha(clip),
+    }
+    report = tmp_path / "report.md"
+    report.write_text("Unrelated report")
+    state["poc_report"] = {"run_id": "other", "canonical_report_path": str(report)}
+    with pytest.raises(ValueError, match="different run"):
+        feature_demo.publish(tmp_path / "state.json", state, sha(clip))
+    assert "final_cut" not in state["feature_demo"]

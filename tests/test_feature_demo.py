@@ -548,6 +548,22 @@ def test_appended_demo_preserves_voice_and_only_slide_captions(tmp_path, voice_s
         assert len(samples) == SAMPLE_RATE // 4 * 2 and any(samples)
 
 
+def ready_report(tmp_path, state, monkeypatch):
+    report = tmp_path / "poc-report.md"
+    report.write_text("A project report")
+    state["poc_report"] = {"canonical_report_path": str(report)}
+    reviews = []
+
+    def refine(path, video, output, *, expected_video):
+        assert path == report
+        assert hashlib.sha256(video.read_bytes()).hexdigest() == expected_video
+        reviews.append(video)
+        return {"status": "complete", "verdict": "clear"}
+
+    monkeypatch.setattr("autopoc.demo_refine.refine", refine)
+    return reviews
+
+
 def test_verified_publication_reuses_reserved_artifact(tmp_path, monkeypatch):
     from autopoc.feature_demo import publish
     from autopoc.tools import google_drive_tools
@@ -578,7 +594,10 @@ def test_verified_publication_reuses_reserved_artifact(tmp_path, monkeypatch):
             return "reserved-video-id"
 
         def upload_file_once(self, path, file_id, folder):
-            assert json.loads(state_path.read_text())["feature_demo"]["drive_id"] == file_id
+            assert (
+                json.loads(state_path.read_text())["feature_demo"]["final_cut"]["drive_id"]
+                == file_id
+            )
             assert Path(path).read_bytes() == b"test upload body"
             assert folder == "artifact-folder"
             self.attempts += 1
@@ -590,9 +609,11 @@ def test_verified_publication_reuses_reserved_artifact(tmp_path, monkeypatch):
     monkeypatch.setattr(google_drive_tools, "create_google_drive_service", lambda _: drive)
     with pytest.raises(ValueError, match="reviewed recording"):
         publish(state_path, state, "wrong-hash")
-    with pytest.raises(OSError, match="before receipt"):
-        publish(state_path, state, digest)
+    reviews = ready_report(tmp_path, state, monkeypatch)
+    assert publish(state_path, state, digest)["status"] == "generated"
+    assert drive.attempts == 1
     result = publish(state_path, json.loads(state_path.read_text()), digest)
+    assert reviews == [clip]
     assert result["status"] == "published"
     assert result["url"] == "https://drive.google.com/file/d/reserved-video-id/view"
 
@@ -777,7 +798,9 @@ def test_narration_voices_the_reviewed_clip_and_publishes_it(tmp_path, monkeypat
     state_path = tmp_path / "state.json"
     with pytest.raises(ValueError, match="reviewed recording"):
         feature_demo.narrate(state_path, state, "wrong-hash", cues)
+    reviews = ready_report(tmp_path, state, monkeypatch)
     result = feature_demo.narrate(state_path, state, digest, cues)
+    assert reviews == [tmp_path / "narrated/feature-demo.mp4"]
     assert calls[0][:3] == ["/speech/python", "-m", "autopoc.demo_voiceover"]
     assert calls[0][calls[0].index("--assets") + 1] == "/speech/assets"
     assert result["status"] == "published"

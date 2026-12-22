@@ -151,6 +151,12 @@ Key features:
 - Uploads to Google Drive
 - Launched via `scripts/record-demo.sh <project-name>`
 
+**demo-review** - Automatic demo editing and selection:
+
+- Run the feedback loop for every new demo, including recuts of existing recordings. The worker and standalone recorder finalize before upload.
+- For local generation, write the render to a private temporary draft. Finish the same generation job with `autopoc-tools demo-export --source "$DRAFT" --output "$FINAL_VIDEO" --report "$REPORT"`. Deliver only the selected file. Use the report from the same execution.
+- Check the returned `demo_review` receipt. Report the verdict, any edits and any missing footage. If the review is incomplete, disclose the reason. Never present an unreviewed video as approved.
+
 ### Executive presentation and video extension
 
 The `run-poc` workflow can generate a report-based Slidev/TopoLoop presentation,

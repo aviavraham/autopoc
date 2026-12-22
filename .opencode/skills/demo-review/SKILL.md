@@ -5,7 +5,15 @@ description: Review how well a finished demo communicates the corresponding Auto
 
 # Review a demo
 
-Invoke the independent viewer and comparison calls through the worker CLI. Supply the report for the same run. For a hand-edited cut use its actual final file.
+Run the feedback loop automatically for every new demo, including local rerenders. The worker and recorder do this during finalization. When generating a local cut outside the worker, render to private scratch and make this the final step of the same job:
+
+```bash
+autopoc-tools demo-export --source "$DRAFT" --output "$FINAL_DEMO" --report "$REPORT"
+```
+
+Use the report from this execution. Deliver only the returned video and read its `demo_review` receipt. Report unresolved capture needs and any incomplete stage. Never substitute a previous cut's verdict.
+
+For a read-only assessment of an existing video, use:
 
 ```bash
 autopoc-tools demo-review --report "$REPORT" --video "$FINAL_DEMO" --output-dir "$PRIVATE_REVIEW_DIR"

@@ -4,13 +4,14 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from autopoc import demo_edit
-from autopoc.capture import _write
+from autopoc.capture import _locked, _write
 from autopoc.demo_review import VERSION, Reviewer, model_identity, report_content, review_demo, sha
 
 
@@ -177,7 +178,67 @@ def refine(report: Path, video: Path, output: Path, **expected):
         return result
 
 
+def select_cut(report: Path, video: Path, output: Path, original: str) -> tuple[dict, str]:
+    """A reviewer outage is advisory. An unverified change of media is not."""
+    try:
+        result = refine(report, video, output, expected_video=original)
+    except (OSError, ValueError, KeyError) as exc:
+        result = {"status": "incomplete", "reason": f"Review unavailable ({type(exc).__name__})"}
+    digest = sha(video)
+    if digest != original and (
+        result.get("status") != "complete"
+        or result.get("refinement") != "improved"
+        or json.loads(Path(result["path"]).read_text())["sha256"]["video"] != digest
+    ):
+        raise ValueError("The final cut differs from its verified review")
+    return result, digest
+
+
+def export_demo(source: Path, destination: Path, report: Path) -> dict:
+    """Finish a local recut through the same feedback loop as the worker."""
+    if source.suffix.lower() not in {".mp4", ".webm"} or source.suffix != destination.suffix:
+        raise ValueError("Draft and output must use the same MP4 or WebM format")
+    if destination.resolve() == report.resolve() or destination.is_symlink():
+        raise ValueError("Invalid demo destination")
+    root = destination.parent / "demo-reviews" / destination.name
+    with _locked(root / "export.json"):
+        original = sha(source)
+        # Keep a stable path for the journal, but never follow links or truncate the input.
+        draft = root / ("draft" + source.suffix)
+        if draft.resolve() in {source.resolve(), report.resolve()}:
+            raise ValueError("Draft conflicts with an export input")
+        draft.unlink(missing_ok=True)
+        try:
+            with source.open("rb") as src, draft.open("xb") as dest:
+                shutil.copyfileobj(src, dest)
+            if sha(draft) != original:
+                raise ValueError("Draft changed during export")
+            result, digest = select_cut(report, draft, root, original)
+            draft.chmod(0o600)
+            if source.resolve() == destination.resolve() and sha(source) != original:
+                raise ValueError("Video changed during export")
+            os.replace(draft, destination)
+            receipt = {"video": str(destination), "sha256": digest, "demo_review": result}
+            _write(root / "export.json", receipt)
+            return receipt
+        finally:
+            draft.unlink(missing_ok=True)
+
+
 def register_refine(subparsers):
+    export = subparsers.add_parser("demo-export", help="Review, refine and deliver a local demo")
+    export.add_argument("--source", type=Path, required=True)
+    export.add_argument("--output", type=Path, required=True)
+    export.add_argument("--report", type=Path)
+    export.set_defaults(
+        func=lambda args: print(
+            json.dumps(
+                export_demo(
+                    args.source, args.output, args.report or args.output.parent / "poc-report.md"
+                )
+            )
+        )
+    )
     p = subparsers.add_parser(
         "demo-refine", help="Revise the supplied MP4 or WebM in place from review feedback"
     )

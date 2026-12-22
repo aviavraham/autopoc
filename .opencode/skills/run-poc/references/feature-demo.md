@@ -316,6 +316,14 @@ The command saves the narrated draft locally. Shorten overlapping cues and retry
 
 Pass the staged project report to `feature-demo-link`. It reviews the narrated draft (or the approved silent capture), gives the findings to the generator, and independently checks each revised candidate. An improved cut atomically replaces the draft at its existing filename. Only the selected video is uploaded to the configured private folder. The returned review and feedback journal are private. Finish report persistence before teardown.
 
+The feedback loop is part of every generation. If the report already exists,
+narration reviews the draft directly. Otherwise report linking or publication
+finishes it automatically. For a local recut outside the worker, render to a
+temporary draft and end the generation job with `autopoc-tools demo-export
+--source "$DRAFT" --output "$FINAL_DEMO" --report "$REPORT"`. Read the
+`demo_review` receipt and surface unresolved edits or incomplete review to the
+operator. Never hand off an intermediate render as the final cut.
+
 ## Validation example — OpenShell
 
 Use `feature-demo-examples/openshell.py` with

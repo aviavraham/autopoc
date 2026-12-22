@@ -278,3 +278,71 @@ def test_report_publication_automatically_reviews_current_project(
     published = json.loads(capsys.readouterr().out)
     assert published["commit"] and published["demo_review"]["verdict"] == "needs edits"
     assert json.loads(state_path.read_text())["demo_review"] == published["demo_review"]
+
+
+def test_report_publication_finalizes_pending_demo_without_manual_link(
+    repository, tmp_path, monkeypatch, capsys
+):
+    from autopoc import feature_demo
+    from autopoc.cli_tools import build_parser
+    from tests.test_feature_demo import passing_state
+
+    state = passing_state()
+    state_path = tmp_path / "state.yaml"
+    video = tmp_path / "demo.webm"
+    video.write_bytes(b"draft")
+    digest = hashlib.sha256(video.read_bytes()).hexdigest()
+    state["feature_demo"] = {
+        "status": "captured",
+        "run_id": "run-1",
+        "execution_id": "exec-1",
+        "title": "Example",
+        "path": str(video),
+        "sha256": digest,
+    }
+    steps = []
+
+    def refine(path, clip, output, *, expected_video):
+        steps.append("refined")
+        assert expected_video == digest
+        clip.write_bytes(b"edited")
+        receipt = tmp_path / "review.json"
+        receipt.write_text(json.dumps({"sha256": {"video": feature_demo._sha(clip)}}))
+        return {
+            "status": "complete",
+            "verdict": "clear",
+            "refinement": "improved",
+            "path": str(receipt),
+        }
+
+    def upload(state_path, state, record, path):
+        assert path.read_bytes() == b"edited"
+        steps.append("uploaded")
+        record.update(status="published", url="https://drive.google.com/file/d/test/view")
+        return record
+
+    monkeypatch.setattr("autopoc.demo_refine.refine", refine)
+    monkeypatch.setattr(feature_demo, "_upload", upload)
+    feature_demo.publish(state_path, state, digest)
+    assert not steps
+    report = tmp_path / "poc-report.md"
+    report.write_text("Example report")
+    args = build_parser().parse_args(
+        [
+            "artifact-publish",
+            "--repo",
+            str(repository[0]),
+            "--run-id",
+            "run-1",
+            "--kind",
+            "report",
+            "--state",
+            str(state_path),
+            "--file",
+            f"poc-report.md={report}",
+        ]
+    )
+    args.func(args)
+    assert steps == ["refined", "uploaded"]
+    assert "https://drive.google.com/file/d/test/view" in report.read_text()
+    assert json.loads(capsys.readouterr().out)["demo_review"]["refinement"] == "improved"

@@ -117,7 +117,11 @@ AutoPoC compares each generated CLI or UI demo with its run’s PoC report befor
 
 For standalone recording, `scripts/record-demo.sh PROJECT` resolves the report from the configured project's artifact branch if it contains a single run. With multiple runs, use `--run-id ID`. For any fork provider, you can supply an existing Secret containing the matching `poc-report.md` with `--report-secret NAME`. The Job logs the verdict or an incomplete reason. Pass `--work-pvc NAME` to retain the video and private editing feedback after the Job exits.
 
-To inspect a finished video or apply feedback to an editable video, use the corresponding command.
+The worker waits for the matching report if it records first. Report publication also finalizes a pending demo if the agent skipped the link command. When the report already exists, narration triggers the review directly. The draft flag keeps the reviewed video local until the report is linked.
+
+For a local recut, finish the render job with `autopoc-tools demo-export --source "$DRAFT" --output "$VIDEO" --report "$REPORT"`. The exporter runs the same review and editing loop, then atomically delivers the selected cut. It defaults to `poc-report.md` beside the destination. Its private receipt is in `demo-reviews/<video filename>/export.json`. No separate reviewer command is needed.
+
+For an on-demand assessment or a separate editing pass, use the corresponding command.
 
 ```bash
 autopoc-tools demo-review --report poc-report.md --video final-demo.mp4 --output-dir private-reviews
