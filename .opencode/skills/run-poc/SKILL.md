@@ -784,7 +784,9 @@ Test results recorded in state (pass or fail).
 
 Once the original tests pass on OpenShift, and while the tested deployment is
 still available, execute `references/feature-demo.md` in this worker. Write a
-storyboard of the major use cases from AutoPoC's evaluation, then use the
+storyboard with a Slidev introduction covering the project's purpose, main
+features and reason for this PoC. Include a TopoLoop deployment diagram
+based on the actual workload. Follow it with the evaluated use cases. Use the
 feature scenario and the recorder to exercise either the project's CLI or its
 UI. After review, publish the clip and its narrated version.
 Wait for the bounded recording, narration and publication results before

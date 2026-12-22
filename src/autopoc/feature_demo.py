@@ -22,8 +22,8 @@ from autopoc.capture import _write
 from autopoc.evidence import sanitize_text
 
 CLIP_NAME = "feature-demo.webm"
-# Five minutes covers several major use cases; Playwright's VP8 stays near 1 Mbit/s.
-MAX_DEMO_SECONDS = 300
+# Seven minutes cover several major use cases; Playwright's VP8 stays near 1 Mbit/s.
+MAX_DEMO_SECONDS = 420
 MAX_CLIP_BYTES = 48 * 1024 * 1024
 MAX_CHAPTERS = 6
 START = "<!-- autopoc-feature-demo:start -->"
@@ -53,8 +53,8 @@ def tests_passed(state: dict) -> bool:
 def validate_demo_cues(cues: list[dict]) -> None:
     from autopoc.executive_story import MARKUP
 
-    if not isinstance(cues, list) or not 1 <= len(cues) <= 24:
-        raise ValueError("Expected one to twenty-four short demo narration cues")
+    if not isinstance(cues, list) or not 1 <= len(cues) <= 36:
+        raise ValueError("Expected one to thirty-six short demo narration cues")
     previous = -1
     for cue in cues:
         if not isinstance(cue, dict) or set(cue) != {"at", "text"}:
@@ -142,7 +142,7 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     labels = set((state.get("evaluate") or {}).get("capability_labels") or [])
     if (
         not isinstance(storyboard, dict)
-        or set(storyboard) - {"evidence"} != {"problem", "pitch", "takeaway", "chapters"}
+        or set(storyboard) - {"evidence", "opening"} != {"problem", "pitch", "takeaway", "chapters"}
         or not all(
             short_plain_text(storyboard[key], 120) for key in ("problem", "pitch", "takeaway")
         )
@@ -170,6 +170,10 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
             raise ValueError("Use a capability label from AutoPoC's evaluation")
     if len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Storyboard chapter IDs must be unique")
+    if "opening" in storyboard:
+        from autopoc.demo_opening import validate_opening
+
+        validate_opening(storyboard["opening"], short_plain_text)
     if "evidence" in storyboard:
         evidence = storyboard["evidence"]
         if not isinstance(evidence, dict) or set(evidence) != {"setup", "limits", "checks"}:
@@ -357,6 +361,8 @@ def capture(state_path: Path, state: dict, args: argparse.Namespace) -> dict:
         raise ValueError("Expected an agent-authored storyboard")
     storyboard = validate_storyboard(json.loads(args.storyboard.read_text()), state)
 
+    if getattr(args, "require_opening", False) and "opening" not in storyboard:
+        raise ValueError("New recordings require project context and a deployment diagram")
     namespace = state["apply"]["namespace"]
     cluster = subprocess.run(
         ["oc", "get", "--raw", "/apis/route.openshift.io/v1", "--request-timeout=10s"],
@@ -707,6 +713,9 @@ def register_feature_demo_commands(subparsers) -> None:
     runner.add_argument("--kind", choices=("cli", "ui"), required=True)
     runner.add_argument("--storyboard", type=Path, required=True)
     runner.add_argument("--title", required=True)
+    runner.add_argument(
+        "--require-opening", action="store_true", help="Require the Slidev deployment walkthrough"
+    )
     runner.add_argument("--retry", action="store_true", help="Retry a failed capture")
     runner.add_argument("--timeout", type=int, default=MAX_DEMO_SECONDS)
     briefer = subparsers.add_parser("feature-demo-brief")

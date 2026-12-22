@@ -191,3 +191,22 @@ synthetic local image measurements. Full-video human listening/final visual
 acceptance, the fresh isolated OpenShell cycle, Drive authorization/publication
 and explicit merge/live activation remain separate gates. Existing delivered
 media is preserved; these results do not establish a new OpenShift deployment.
+
+## Live demo opening
+
+The worker image builds a separate Slidev deck using the same pinned
+dependencies and vendored TopoLoop component. For local development run
+the following commands from the repository root.
+
+```bash
+(cd renderer && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
+bash renderer/build-walkthrough.sh
+```
+
+The recorder serves the built assets from `renderer/walkthrough-dist`
+through a temporary Playwright route. No standalone web server is needed.
+Override the build directory with `AUTOPOC_OPENING_DIR`. The project-specific
+content comes from the validated `opening` array documented in
+[the feature demo guide](../.opencode/skills/run-poc/references/feature-demo.md).
+Pass `--require-opening` when capturing a new demo. Legacy storyboards can
+still be replayed without that flag.

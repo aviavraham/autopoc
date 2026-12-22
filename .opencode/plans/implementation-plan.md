@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. Separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. The generic Slidev and TopoLoop opening was verified locally with Orca. Updated worker rollout, separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -2119,6 +2119,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Keep command typing on pace under worker load | ✅ Tested in Chromium on OpenShift |
 | Align reviewer timestamps with audible speech | ✅ Verified with generated and recorded audio |
 | Verify and deliver the revised Orca demo on the existing deployment | ✅ Improved cut selected, advisory edits remain |
+| Introduce the project and animate its deployment before the live demo | ✅ Implemented and previewed with Orca |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2360,3 +2361,9 @@ A transcript timestamp assigned the silence beginning at 84.32 seconds to the ne
 Reused the existing Orca server, canonical report and original five test results. Recorded 20 actions in five chapters, then added a separate three-command check of cleanup, the original price and the running server. After automatic edits failed independent comparison, an operator-directed edit used report-backed cards and retimed speech. The EnMaaS review used the soundtrack and 110 samples of the finished MP4. Comparison with the previous deliverable confirmed 11 resolved findings and no regressions. The verdict remains **needs edits**. Qualify the label and port filters, pronounce the original pass count clearly, preserve the credential warning in narration and add untested external exposure to the scope slide.
 
 Verified the SHA-256 digest and decoded the complete 331.12-second H.264/AAC file. The last 0.20 seconds of the audio stream are silent beyond the last video frame. The selected MP4 replaced the previous deliverable locally and in the private run state. The two raw recordings remain available for editing. The recording job completed, its temporary access was removed and the original server remained ready with zero restarts. No report, blog or video was published during this rerun.
+
+### ✅ Introduce the project and animate its deployment before the live demo
+
+The live demo skill now requires purpose, main features, the OpenShift AI evaluation question and one or two directed deployment paths. The worker builds the offline Slidev deck with the pinned TopoLoop runtime. CLI and UI recordings share the opening and its measured timeline. The seven-minute recording budget and 36 narration cues allow room for the additional material. Older storyboards remain replayable.
+
+Built the deck locally, inspected five slides in Chromium and verified the transition to a working terminal. The 415.60-second private Orca preview replaces the earlier setup cards with a narrated introduction and two animated diagrams using the original deployment records. Full MP4 decode passed with matching audio and video lengths. The previous reviewed cut stays selected pending independent review. The suite passed 722 tests with four skipped. Source type checking and changed-file lint passed. The updated worker image has not been deployed.

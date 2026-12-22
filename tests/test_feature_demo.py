@@ -303,7 +303,7 @@ def test_brief_collects_the_evaluation_for_the_storyboard():
     assert "total_score" not in result["evaluation"]
     assert "platform_leverage" in result["criteria"]
     assert [f["name"] for f in result["working_features"]] == ["feature"]
-    assert result["max_seconds"] == 300
+    assert result["max_seconds"] == 420
 
 
 def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
@@ -345,6 +345,10 @@ def test_capture_records_storyboard_and_exact_timeline(tmp_path, monkeypatch):
         storyboard=tmp_path / "board.json",
     )
     args.retry = False
+    args.require_opening = True
+    with pytest.raises(ValueError, match="deployment diagram"):
+        feature_demo.capture(tmp_path / "state.json", state, args)
+    args.require_opening = False
     failed = feature_demo.capture(tmp_path / "state.json", state, args)
     assert failed["status"] == "failed"
     assert feature_demo.capture(tmp_path / "state.json", state, args) == failed
@@ -916,3 +920,44 @@ def test_cli_selected_json_fields_are_the_only_visible_output(tmp_path, monkeypa
         t.cli(args, caption="Reject", json_fields=fields, expected="private")
     assert "private" not in page.shown() and "hidden" not in page.shown()
     assert all(e.get("text") != "Reject" for e in t.timeline)
+
+
+def test_opening_requires_context_and_a_safe_deployment_path():
+    from autopoc.feature_demo import validate_storyboard
+
+    view = {"heading": "Workspace", "footer": "One pod", "facts": [["Client", "Runs a task"]] * 3}
+    path = [["CLI", "external"], ["Server", "pod"]]
+    slides = [view] * 3 + [dict(view, nodes=path)]
+    validate_storyboard(storyboard(opening=slides), passing_state())
+    for malformed in (
+        slides[:3],
+        [view] * 4,
+        [dict(view, heading="<script>"), *slides[1:]],
+        [dict(view, facts=[]), *slides[1:]],
+        *(
+            [*slides[:3], dict(view, nodes=nodes)]
+            for nodes in (
+                path[:1],
+                path * 2,
+                [["Client", "script"], path[1]],
+                [["<html>", "pod"], path[1]],
+            )
+        ),
+    ):
+        with pytest.raises(ValueError):
+            validate_storyboard(storyboard(opening=malformed), passing_state())
+
+
+def test_opening_events_precede_the_live_scenario(monkeypatch):
+    from autopoc import demo_opening
+    from autopoc.feature_recording import Terminal
+
+    def show(recorder, slides):
+        assert slides == ["fixture"]
+        recorder.timeline.append({"event": "deployment"})
+
+    monkeypatch.setattr(demo_opening, "show_opening", show)
+    recorder = Terminal(FakePage(), dict(STORY, opening=["fixture"]), 0)
+    recorder.intro()
+    recorder.chapter("create")
+    assert [e["event"] for e in recorder.timeline] == ["intro", "deployment", "chapter"]

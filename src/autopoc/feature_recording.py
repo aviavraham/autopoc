@@ -165,6 +165,10 @@ class Recorder:
             footer,
             13000 if "evidence" in story else INTRO_MS,
         )
+        if "opening" in story:
+            from autopoc.demo_opening import show_opening
+
+            show_opening(self, story["opening"])
         self.page.evaluate(_HIDE_CARD)
 
         if "evidence" in story:
@@ -443,7 +447,11 @@ def record(script: Path, output: Path, kind: str, story_path: Path) -> None:
     story = json.loads(story_path.read_text())
     scenario = runpy.run_path(str(script))
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(
+            args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+            if "opening" in story
+            else []
+        )
         try:
             context = browser.new_context(
                 viewport={"width": 1280, "height": 720},

@@ -9,6 +9,18 @@
 #
 # Required env vars at runtime — see deploy/overlays/example/secret.yaml.example
 
+# Build once. The worker serves the local Slidev bundle without npm or network access.
+FROM docker.io/library/node:22.22.2-bookworm-slim AS opening
+WORKDIR /deck
+COPY renderer/package*.json ./
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund
+COPY renderer/walkthrough/ walkthrough/
+COPY renderer/components/redhat-theme.ts components/
+COPY renderer/vendor/topoloop/ vendor/topoloop/
+COPY renderer/assets/redhat/ assets/redhat/
+COPY renderer/build-walkthrough.sh ./
+RUN bash build-walkthrough.sh
+
 # Same digest-pinned binaries and notices as the executive renderer.
 FROM docker.io/mwader/static-ffmpeg@sha256:d9b22f65c2049d73bf8ae556bb4c5c7d45e9fb85939d87951ed98f22b0f19105 AS ffmpeg
 FROM ghcr.io/astral-sh/uv:0.9.5 AS uv
@@ -83,6 +95,7 @@ COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY renderer/assets/ffmpeg/ /usr/share/licenses/autopoc-ffmpeg/
 # Red Hat template fonts and logo for the live demo's title, divider and closing cards.
 COPY renderer/assets/redhat/ /opt/autopoc-brand/
+COPY --from=opening /deck/walkthrough-dist/ /opt/autopoc/renderer/walkthrough-dist/
 ENV AUTOPOC_BRAND_ASSETS=/opt/autopoc-brand
 
 # Offline Heart narration for the live use-case video: the renderer's pinned

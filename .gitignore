@@ -61,3 +61,4 @@ nohup.out
 
 # Renderer dependencies
 renderer/node_modules/
+renderer/walkthrough-dist/
