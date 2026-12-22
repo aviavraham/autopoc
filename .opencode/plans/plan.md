@@ -1189,4 +1189,5 @@ tracking update on the same branch. No merge or production activation.
 | Keep uncertain visibility out of correction cards | ✅ Editor guidance updated |
 | Keep command typing on pace under worker load | ✅ Tested in Chromium on OpenShift |
 | Align reviewer timestamps with audible speech | ✅ Verified with generated and recorded audio |
+| Verify and deliver the revised Orca demo on the existing deployment | ✅ Improved cut selected, advisory edits remain |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

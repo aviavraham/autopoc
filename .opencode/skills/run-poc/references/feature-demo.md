@@ -239,11 +239,16 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
   outcome and material limits, explicitly identifying prior check results.
   Match every claim to the scope of the visible command. A status check in
   one checkout says nothing about other branches or the exact file contents.
+  For a filtered lookup, state the selector or port in both the slide and
+  narration. Never imply an empty filtered result covers the entire system.
   Omit unverified fixture details and label off-camera edits explicitly.
   Attribute off-camera build details to the build record. Separate the
   original check criteria from additional checks in the demo chapter.
   Describe future recommendations in the future tense. Preserve approval
-  requirements in both the scope card and the narration.
+  requirements, the strength of credential warnings and any untested
+  network exposure in both the scope card and the narration. Write spoken
+  counts as words such as “five of five” so speech synthesis distinguishes
+  the counts. Check the actual audio when the transcript is ambiguous.
   Say identifiers in plain speech while keeping their exact spelling on
   screen. Include the platform name in the takeaway when the next step
   depends on an integration. End by thanking viewers and inviting questions.
