@@ -960,4 +960,7 @@ def test_opening_events_precede_the_live_scenario(monkeypatch):
     recorder = Terminal(FakePage(), dict(STORY, opening=["fixture"]), 0)
     recorder.intro()
     recorder.chapter("create")
-    assert [e["event"] for e in recorder.timeline] == ["intro", "deployment", "chapter"]
+    assert [e["event"] for e in recorder.timeline] == ["credit", "intro", "deployment", "chapter"]
+    images = [value for js, value in recorder.page.calls if "image.decode()" in js]
+    assert len(images) == 1
+    assert images[0].startswith("data:image/png;base64,iVBOR")

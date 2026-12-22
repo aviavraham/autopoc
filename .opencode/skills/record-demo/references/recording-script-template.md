@@ -142,7 +142,13 @@ class InfraManager:
             "-y",                                    # Overwrite output
             "-i", str(left_video),                   # Left pane recording
             "-i", str(right_video),                  # Right pane recording
-            "-filter_complex", "hstack=inputs=2",    # Side-by-side composite
+            "-loop", "1", "-framerate", "25", "-t", "7",
+            "-i", "/opt/autopoc/src/autopoc/demo-credit.png",
+            "-filter_complex",
+            "[0:v][1:v]hstack=inputs=2,setsar=1,format=yuv420p[live];"
+            "[2:v]setsar=1,format=yuv420p[credit];"
+            "[credit][live]concat=n=2:v=1:a=0[out]",
+            "-map", "[out]",
             "-c:v", "libvpx-vp9",                    # VP9 codec for WebM
             "-crf", "30",                            # Quality (lower = better)
             "-b:v", "0",                             # Variable bitrate with CRF

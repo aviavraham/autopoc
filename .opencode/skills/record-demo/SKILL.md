@@ -163,9 +163,19 @@ The generated script follows this sequence:
 8. Close both contexts (this finalizes the WebM recordings)
 9. Close the browser
 10. Kill ttyd
-11. Run ffmpeg hstack to composite left.webm + right.webm → demo.webm (1920x1080)
+11. Composite left.webm + right.webm and prepend the seven-second Red Hat credit in the same ffmpeg pass → demo.webm (1920x1080)
 12. Output the video path
 ```
+
+### Red Hat opening credit
+
+Start every new demo with the supplied full-screen "Created by AutoPoC"
+credit. Use `/opt/autopoc/src/autopoc/demo-credit.png` in the recorder image
+or the corresponding file under `src/autopoc` when running locally. Use the
+template's FFmpeg filter to prepend it after composing the two panes.
+
+Check the first seconds for one complete Red Hat logo and team credit before
+the live view. Preserve the silent seven-second credit during review edits.
 
 ### Output
 
@@ -321,7 +331,7 @@ If the side-by-side compositing produces unexpected results (e.g., mismatched
 durations between the two context recordings), fall back to a **sequential**
 recording using a single browser context with `record_video_dir`:
 
-1. Record the OpenShift Console topology view (full viewport, ~15s).
+1. On the fresh recording page, use `page.set_content` with the credit PNG as a base64 data URL in a full-viewport image on white with `object-fit: contain`. Wait for image decode and hold for 7000 ms. Then record the OpenShift Console topology view (full viewport, ~15s).
 2. Navigate the same page to the ttyd terminal.
 3. Run the tests and record until completion.
 

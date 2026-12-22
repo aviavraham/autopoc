@@ -149,6 +149,15 @@ actual check names, chapter IDs, setup and limitations.
 Use plain text only: no Markdown, brackets, backticks or angle brackets. See
 `feature-demo-examples/openshell.storyboard.json`.
 
+### Red Hat opening credit
+
+Start every new demo with the full-screen Red Hat credit for seven seconds.
+The CLI and UI recorders automatically display `demo-credit.png` before the
+project title. Keep this separate from the storyboard and Slidev opening.
+Leave the `credit` event silent and start narration at the recorded `intro`
+timestamp. Check the first seconds of the final cut for one complete credit,
+a visible Red Hat logo and legible team attribution. Preserve it during edits.
+
 The recorder turns the storyboard into on-screen cards in the Red Hat
 standard presentation template: Red Hat Display and Text on a red title
 field, black for use-case dividers, above a white band with the Red Hat
@@ -156,7 +165,7 @@ logo. The opening card
 shows the title, the challenge, the solution and the strategy fit from the
 evaluation's strategy areas. Each use case card shows its capability, title,
 and concrete benefit. The written report includes the evaluation criterion. CLI recordings keep the
-current use case in a header above the terminal. The guided recording allows 13 seconds for the title, 88–110 for the walkthrough, 18 for setup,
+current use case in a header above the terminal. The guided recording allows 7 seconds for the credit, 13 seconds for the title, 88–110 for the walkthrough, 18 for setup,
 4 per chapter divider, 18 per five validation checks, 22 for limits and
 9 for thanks and questions. Budget the remaining time for commands,
 assertions and readable holds within the seven-minute limit. Legacy stories
@@ -236,7 +245,7 @@ Check the frames for credentials, sensitive data and unintended content.
 Inspect additional frames at any transient or unclear moment before
 publishing. Check that the cards read well to a non-technical
 viewer. The review result also returns `timeline`: the measured start and end
-of each card (`intro`, `setup`, `chapter` with its `id`, `checks`, `limits`, `outro`), each verified
+of each card (`credit`, `intro`, `setup`, `chapter` with its `id`, `checks`, `limits`, `outro`), each verified
 `step` and each CLI `command`, in seconds from the clip start. Use these times to inspect frames
 at chapter boundaries and to place the narration cues below.
 If the clip is unsuitable or review is unavailable, keep it
