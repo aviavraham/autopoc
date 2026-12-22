@@ -19,6 +19,8 @@ For an editable local MP4 or WebM, run the generator with the same inputs using 
 
 The viewing pass receives frame samples and speech recognized from the soundtrack. It has no tools or access to the report.
 
+If the reviewer missed a brief result, check the recording between its
+sample times before adding a correction or requesting a fresh capture.
 If a finding needs a new action or visible result, carry the private shot
 list into the next requested run through the live feature demo instructions.
 A report card can clarify scope. It cannot supply missing live evidence.

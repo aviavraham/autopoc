@@ -34,6 +34,8 @@ def edit_plan(model, doc, report, rejected=None):
             "You are the AutoPoC video generator editing this project's current demo. Use the independent review's verdict, report sections, time citations and suggested edits. "
             "Correct the most important misunderstandings. Insert short report-backed cards at natural pauses; replace an unsupported claim including its narration when necessary. "
             "Use a hold only on a visible result that needs reading time. Never fabricate terminal output or imply a report card demonstrates an action. "
+            "The viewer saw sampled frames. Never say a command returned no output or a shot was absent solely because the samples missed it. "
+            "If visibility is uncertain, request verification in requires_capture and leave the footage intact. "
             "If a requested shot is unavailable, say what needs capture and distinguish reported results from live evidence. "
             "Do not imply every scenario ran on camera. Mention unshown checks only as reported findings. "
             "Keep the limits of the run explicit. Never insert into a spoken sentence or cover a visible result. "
