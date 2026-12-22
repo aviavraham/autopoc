@@ -228,7 +228,11 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
   or repeat the card text word for word.
 - Start each cue at a `timeline` time where its subject is on screen: the
   opening card, each chapter card, the steps and the closing card. Use the
-  long waits for a command to explain its value.
+  long waits for a command to explain its value. For a result, start after
+  the command's recorded `end` time and confirm the output is visible in
+  the finished video. Allow enough reading time before clearing the screen.
+  A speech recognizer can include preceding silence in segment timestamps.
+  Check the soundtrack itself when resolving a timing concern.
 - A cue must finish before the next one starts and before the clip ends. Heart
   speaks about 2.5 words per second, so a 10-word cue needs about 4 seconds.
 - Claim only what the evaluation and the live run support. Narrate the
@@ -236,6 +240,10 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
   Match every claim to the scope of the visible command. A status check in
   one checkout says nothing about other branches or the exact file contents.
   Omit unverified fixture details and label off-camera edits explicitly.
+  Attribute off-camera build details to the build record. Separate the
+  original check criteria from additional checks in the demo chapter.
+  Describe future recommendations in the future tense. Preserve approval
+  requirements in both the scope card and the narration.
   Say identifiers in plain speech while keeping their exact spelling on
   screen. Include the platform name in the takeaway when the next step
   depends on an integration. End by thanking viewers and inviting questions.

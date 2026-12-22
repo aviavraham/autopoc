@@ -93,15 +93,52 @@ def transcribe(video, directory, duration=None):
         timeout=1800,
     )
     rows = json.loads(prefix.with_suffix(".json").read_text())["transcription"]
-    return _segments(rows, min(duration, audio_seconds) if duration is not None else audio_seconds)
+    limit = min(duration, audio_seconds) if duration is not None else audio_seconds
+    return _segments(rows, limit, _silences(wav))
 
 
-def _segments(rows, limit):
+def _silences(wav):
+    # Look only at the decoded soundtrack, never the generator's cue script.
+    log = _run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-i",
+            wav,
+            "-af",
+            "silencedetect=noise=-50dB:duration=0.6",
+            "-f",
+            "null",
+            "-",
+        ]
+    ).stderr.decode(errors="replace")
+    gaps = []
+    start = None
+    for kind, value in re.findall(r"silence_(start|end): ([0-9.eE+-]+)", log):
+        if kind == "start":
+            start = float(value)
+        elif start is not None:
+            gaps.append((start, float(value)))
+            start = None
+    return gaps
+
+
+def _segments(rows, limit, silences=()):
     """Whisper can extend a final segment past the last playable sample."""
     segments = []
     for row in rows:
         start = max(0.0, row["offsets"]["from"] / 1000)
         end = min(limit, row["offsets"]["to"] / 1000)
+        # Whisper can assign the entire pause between two sentences to the
+        # next line. Trim only the edges. Keep pauses inside spoken segments.
+        for left, right in silences:
+            if left >= end:
+                break
+            if left <= start < right:
+                start = right
+            if left < end <= right:
+                end = left
         text = row["text"].strip()
         if text and start < end:
             segments.append({"start": start, "end": end, "text": text})

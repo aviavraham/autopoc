@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Re-recorded 19 live actions in five chapters on the existing Orca deployment. Reviewer version 3 samples short demos every four seconds. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. Separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Re-recorded 19 live actions in five chapters on the existing Orca deployment. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. Separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -2117,6 +2117,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Sample brief terminal results between scene changes | ✅ Regression tested |
 | Keep uncertain visibility out of correction cards | ✅ Editor guidance updated |
 | Keep command typing on pace under worker load | ✅ Tested in Chromium on OpenShift |
+| Align reviewer timestamps with audible speech | ✅ Verified with generated and recorded audio |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2348,3 +2349,7 @@ The earlier editor proposed a card that said the help command returned no visibl
 ### ✅ Keep command typing on pace under worker load
 
 A busy worker exceeded the five-minute recording limit when Playwright sent a separate update and delay for every character. The browser now types a whole command from elapsed time. The 16 ms target and the existing overall timeout remain in effect. A 140-character command took 2.24 seconds in Chromium on OpenShift and its rendered text matched the input. The regression check counts browser calls and checks the complete terminal output. The suite passed 718 tests with four skipped and 86.27% coverage. Source type checks passed.
+
+### ✅ Align reviewer timestamps with audible speech
+
+A transcript timestamp assigned the silence beginning at 84.32 seconds to the next spoken result. Inspection of the recorded audio put its onset at 93.47 seconds. The reviewer now detects silence on the decoded mono soundtrack before trimming segment edges. It preserves pauses within a sentence and drops segments entirely within detected silence. A version change invalidates cached viewing passes. Regression coverage includes a real WAV with a measured pause and the observed Orca timestamps. The suite passed 720 tests with four skipped and 86.28% coverage. The recording guide now places spoken results after the command finishes and identifies the source of off-camera facts.

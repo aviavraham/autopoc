@@ -243,6 +243,33 @@ def test_brief_terminal_results_between_scene_changes_are_sampled(monkeypatch):
     assert media.sample_times("long.mp4", 1200, [])[:4] == [0, 4, 12, 20]
 
 
+def test_decode_silence_boundaries_from_actual_audio(tmp_path):
+    import shutil
+    import wave
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg unavailable")
+    audio = tmp_path / "pause.wav"
+    with wave.open(str(audio), "wb") as stream:
+        stream.setparams((1, 2, 16000, 0, "NONE", ""))
+        pulse = b"\x00\x10\x00\xf0" * 4000
+        stream.writeframes(pulse + bytes(32000) + pulse)
+    assert media._silences(audio) == [(0.5, 1.5)]
+
+
+def test_transcript_boundaries_exclude_verified_silence():
+    rows = [
+        {"offsets": {"from": 84320, "to": 96360}, "text": "Ready"},
+        {"offsets": {"from": 96800, "to": 98700}, "text": "[BLANK_AUDIO]"},
+        {"offsets": {"from": 101900, "to": 103500}, "text": "Next"},
+    ]
+    gaps = [(84.22, 93.47), (96.28, 101.87)]
+    assert media._segments(rows, 104, gaps) == [
+        {"start": 93.47, "end": 96.28, "text": "Ready"},
+        {"start": 101.9, "end": 103.5, "text": "Next"},
+    ]
+
+
 def test_whisper_segments_stop_at_the_end_of_playable_media():
     rows = [
         {"offsets": {"from": -200, "to": 700}, "text": "  Intro "},
