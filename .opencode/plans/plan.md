@@ -1163,6 +1163,7 @@ tracking update on the same branch. No merge or production activation.
 | Automatically correct review citations and recover interrupted candidate reviews | ✅ Complete |
 | Verify automatic rejection and promotion on the full narrated Orca cut | ✅ Complete |
 | Open demos with the upstream project description and main features, then explain PoC scope | ✅ Complete |
+| Verify the README-based introduction in the narrated Orca demo | ✅ Complete |
 | Run and record an agent-authored CLI or UI use case on a passing deployment | ✅ Implemented |
 | Link the verified video in the PoC report before teardown | ✅ Implemented |
 | Add the optional clip to the executive video | ✅ Implemented |
