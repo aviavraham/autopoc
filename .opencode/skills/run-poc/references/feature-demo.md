@@ -151,10 +151,11 @@ Use plain text only: no Markdown, brackets, backticks or angle brackets. See
 
 ### Red Hat opening credit
 
-Start every new demo with the full-screen Red Hat credit for seven seconds.
+Start every new demo with the full-screen Red Hat credit for 7.6 seconds, followed by a 400 ms wipe.
 The CLI and UI recorders automatically display `demo-credit.png` before the
 project title. Keep this separate from the storyboard and Slidev opening.
-Leave the `credit` event silent and start narration at the recorded `intro`
+The narrator automatically voices the `credit` with Heart. Leave that time
+free and start the first project cue at least 0.4 seconds after the `intro`
 timestamp. Check the first seconds of the final cut for one complete credit,
 a visible Red Hat logo and legible team attribution. Preserve it during edits.
 
@@ -165,7 +166,7 @@ logo. The opening card
 shows the title, the challenge, the solution and the strategy fit from the
 evaluation's strategy areas. Each use case card shows its capability, title,
 and concrete benefit. The written report includes the evaluation criterion. CLI recordings keep the
-current use case in a header above the terminal. The guided recording allows 7 seconds for the credit, 13 seconds for the title, 88–110 for the walkthrough, 18 for setup,
+current use case in a header above the terminal. The guided recording allows 7.6 seconds for the credit, 13 seconds for the title, 88–110 for the walkthrough, 18 for setup,
 4 per chapter divider, 18 per five validation checks, 22 for limits and
 9 for thanks and questions. Budget the remaining time for commands,
 assertions and readable holds within the seven-minute limit. Legacy stories
@@ -268,8 +269,10 @@ report can describe the outcome but cannot link an ephemeral file.
 
 After approving the local capture, generate its draft voice-over. Write a
 private `narration.json` outside the source checkout: an array of cues such as
-`{"at": 0.25, "text": "Agents can now run code safely, each task in its own
-sandbox."}`, in increasing time order, at most 36 cues of up to 30 words.
+`{"at": 8.25, "text": "Agents can now run code safely, each task in its own
+sandbox."}`, in increasing time order, at most 35 project cues of up to 30 words.
+The automatic credit uses the remaining cue. Use the generated cue list including
+the credit when reusing this narration in the executive assembly.
 
 - Speak to the same audience as the cards: what each use case lets a team do
   and why it matters to OpenShift or the business. Don't read commands aloud

@@ -1157,6 +1157,7 @@ tracking update on the same branch. No merge or production activation.
 | Task | Status |
 |---|---|
 | Add the Red Hat AutoPoC opening credit to new demo recordings | ✅ Complete |
+| Voice the credit with Heart and transition to the project introduction | ✅ Complete |
 | Run and record an agent-authored CLI or UI use case on a passing deployment | ✅ Implemented |
 | Link the verified video in the PoC report before teardown | ✅ Implemented |
 | Add the optional clip to the executive video | ✅ Implemented |

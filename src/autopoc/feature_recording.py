@@ -91,6 +91,11 @@ _SHOW_CARD = """([layout, kicker, title, lines, footer, brand]) => {
     band.append(logo);
   }
   (document.body || document.documentElement).append(card);
+  const credit = document.getElementById('autopoc-credit');
+  if (credit) {
+    const transition = card.animate([{clipPath: 'inset(0 0 0 100%)'}, {clipPath: 'inset(0)'}], 400);
+    transition.finished.then(() => credit.remove());
+  }
   return document.fonts.ready.then(() => true);
 }"""
 _HIDE_CARD = "() => document.getElementById('autopoc-card')?.remove()"
@@ -104,15 +109,14 @@ def show_credit(page: Page) -> None:
           const image = new Image();
           image.src = src;
           await image.decode();
-          image.id = 'autopoc-card';
+          image.id = 'autopoc-credit';
           image.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;' +
             'object-fit:contain;background:white;z-index:2147483647';
           document.body.append(image);
         }""",
         "data:image/png;base64," + base64.b64encode(asset.read_bytes()).decode(),
     )
-    page.wait_for_timeout(7000)
-    page.evaluate(_HIDE_CARD)
+    page.wait_for_timeout(7600)
 
 
 def _brand() -> dict:
@@ -171,7 +175,9 @@ class Recorder:
     def intro(self) -> None:
         start = self._now()
         show_credit(self.page)
-        self.timeline.append({"event": "credit", "at": start, "end": self._now()})
+        self.timeline.append(
+            {"event": "credit", "at": start, "end": self._now(), "voiceover": True}
+        )
         story = self.story
         count = len(story["chapters"])
         lines = [f"Challenge: {story['problem']}", f"Solution: {story['pitch']}"]

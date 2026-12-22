@@ -26,6 +26,9 @@ CLIP_NAME = "feature-demo.webm"
 MAX_DEMO_SECONDS = 420
 MAX_CLIP_BYTES = 48 * 1024 * 1024
 MAX_CHAPTERS = 6
+CREDIT_TEXT = (
+    "This is AutoPoC, built and run by the Platform Catalyst team at Red Hat AI Engineering."
+)
 START = "<!-- autopoc-feature-demo:start -->"
 END = "<!-- autopoc-feature-demo:end -->"
 DRIVE_URL = re.compile(r"https://drive\.google\.com/file/d/[A-Za-z0-9_-]+/view")
@@ -554,6 +557,15 @@ def narrate(
     if not (narrated.get("drive_id") and video.is_file() and _sha(video) == narrated["sha256"]):
         cues = json.loads(cues_path.read_text())
         validate_demo_cues(cues)
+        if demo.get("timeline"):
+            events = json.loads(Path(demo["timeline"]).read_text())
+            if events and events[0].get("event") == "credit" and events[0].get("voiceover"):
+                credit = {"at": round(events[0]["at"] + 0.25, 2), "text": CREDIT_TEXT}
+                if cues[0] != credit:
+                    if cues[0]["at"] < events[0]["end"]:
+                        raise ValueError("Start project narration at the intro after the credit")
+                    cues.insert(0, credit)
+                    validate_demo_cues(cues)
         review = clip.parent / "narration.json"
         review.write_text(
             json.dumps({"feature_demo_sha256": demo["sha256"], "feature_demo_narration": cues})

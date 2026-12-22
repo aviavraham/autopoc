@@ -961,6 +961,36 @@ def test_opening_events_precede_the_live_scenario(monkeypatch):
     recorder.intro()
     recorder.chapter("create")
     assert [e["event"] for e in recorder.timeline] == ["credit", "intro", "deployment", "chapter"]
+    assert recorder.timeline[0]["voiceover"] is True
     images = [value for js, value in recorder.page.calls if "image.decode()" in js]
     assert len(images) == 1
     assert images[0].startswith("data:image/png;base64,iVBOR")
+
+
+def test_credit_is_voiced_once_before_project_narration(tmp_path, monkeypatch):
+    from autopoc import feature_demo
+
+    _clip, digest, cues, state, _ = narration_setup(tmp_path, monkeypatch)
+    timeline = tmp_path / "timeline.json"
+    timeline.write_text(json.dumps([{"event": "credit", "at": 0.1, "end": 7.7, "voiceover": True}]))
+    state["feature_demo"]["timeline"] = str(timeline)
+    state_path = tmp_path / "state.json"
+
+    def narrate():
+        return feature_demo.narrate(state_path, state, digest, cues, draft=True)
+
+    with pytest.raises(ValueError, match="after the credit"):
+        narrate()
+
+    def speak(argv, **kwargs):
+        output = Path(argv[argv.index("--output") + 1])
+        output.mkdir()
+        (output / "feature-demo.mp4").write_bytes(b"narrated cut")
+
+    monkeypatch.setattr(feature_demo.subprocess, "run", speak)
+    project = {"at": 8.3, "text": "Each task gets its own workspace."}
+    cues.write_text(json.dumps([project]))
+    expected = [{"at": 0.35, "text": feature_demo.CREDIT_TEXT}, project]
+    assert narrate()["cues"] == expected
+    cues.write_text(json.dumps(expected))
+    assert narrate()["cues"] == expected
