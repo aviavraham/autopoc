@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Automatic feedback and review recovery verified ✅ | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. The generic Slidev and TopoLoop opening was verified locally with Orca. Updated worker rollout, separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Orca feedback loop verified with EnMaaS ✅ | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Delivered the revised 5:31 Orca demo after independent comparison confirmed 11 resolved findings and no regressions. Five advisory edits remain. Reviewer version 4 samples short demos every four seconds and excludes detected silence at speech boundaries. The editor flags uncertain visibility for verification. Browser-side typing keeps CLI recordings on pace. The generic Slidev and TopoLoop opening was verified locally with Orca. Updated worker rollout, separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -2093,6 +2093,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Render and verify the full Orca demo with the approved voiced credit | ✅ Complete |
 | Run reviewer feedback and verified cut selection automatically on demo generation and local exports | ✅ Complete |
 | Automatically correct review citations and recover interrupted candidate reviews | ✅ Complete |
+| Verify automatic rejection and promotion on the full narrated Orca cut | ✅ Complete |
 | Record a live CLI or UI feature after all OpenShift PoC tests pass | ✅ Implemented |
 | Publish the reviewed clip and link it in the report before teardown | ✅ Implemented |
 | Append a reviewed clip to the executive slide video | ✅ Implemented |
@@ -2126,6 +2127,15 @@ merge, Drive publication or shared production activation is authorized here.
 | Verify and deliver the revised Orca demo on the existing deployment | ✅ Improved cut selected, advisory edits remain |
 | Introduce the project and animate its deployment before the live demo | ✅ Implemented and previewed with Orca |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
+
+### ✅ Live review of the full narrated Orca export
+
+Whisper transcribed the actual soundtrack locally. The EnMaaS reviewer
+identified eight edits. After citation recovery, the generator retained the
+source when the first candidate weakened cleanup evidence and promoted the
+second candidate with no identified regressions. The selected digest matches
+the delivered 470.44-second MP4. Two advisory edits remain for workspace scope
+and unencrypted profile storage. No deployment was changed.
 
 ### ✅ Review citation correction and candidate recovery
 
