@@ -233,6 +233,9 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
   speaks about 2.5 words per second, so a 10-word cue needs about 4 seconds.
 - Claim only what the evaluation and the live run support. Narrate the
   outcome and material limits, explicitly identifying prior check results.
+  Match every claim to the scope of the visible command. A status check in
+  one checkout says nothing about other branches or the exact file contents.
+  Omit unverified fixture details and label off-camera edits explicitly.
   Say identifiers in plain speech while keeping their exact spelling on
   screen. Include the platform name in the takeaway when the next step
   depends on an integration. End by thanking viewers and inviting questions.

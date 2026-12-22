@@ -230,6 +230,19 @@ def test_real_media_sampling_and_muted_soundtrack(tmp_path):
     assert media.contact_sheet([media.frame(path, t) for t in times]).startswith(b"\xff\xd8")
 
 
+def test_brief_terminal_results_between_scene_changes_are_sampled(monkeypatch):
+    from itertools import pairwise
+    from subprocess import CompletedProcess
+
+    # Text appearing in an existing terminal need not trigger a scene change.
+    monkeypatch.setattr(media, "_run", lambda args: CompletedProcess(args, 0, stderr=b""))
+    times = media.sample_times("demo.mp4", 283.2, [])
+    assert any(60.11 < t < 66.31 for t in times)
+    assert all(b - a <= 4.01 for a, b in pairwise(times))
+    # Long recordings retain the original sampling cost.
+    assert media.sample_times("long.mp4", 1200, [])[:4] == [0, 4, 12, 20]
+
+
 def test_whisper_segments_stop_at_the_end_of_playable_media():
     rows = [
         {"offsets": {"from": -200, "to": 700}, "text": "  Intro "},

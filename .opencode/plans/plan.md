@@ -1185,4 +1185,5 @@ tracking update on the same branch. No merge or production activation.
 | Show deployment context, CLI evidence, check coverage and limits in new demos | ✅ Implemented |
 | Bound reviewer timing and remove unused contact sheet panels | ✅ Implemented |
 | Re-record the Orca workflow with live deployment and cleanup evidence | ✅ Verified on OpenShift |
+| Sample brief terminal results between scene changes | ✅ Regression tested |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

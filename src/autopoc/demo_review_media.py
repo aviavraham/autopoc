@@ -131,7 +131,11 @@ def sample_times(video, duration, chapters):
     cuts = [float(t) for t in re.findall(r"\bpts_time:([\d.]+)", log)]
     # Keep both sides of transitions, including the last terminal output before a cut.
     last = max(0, duration - 0.15)
-    candidates = {0.0, last, *range(4, math.ceil(duration), 8)}
+    # CLI output can appear and disappear without a scene cut. Sample every
+    # four seconds, easing back towards the original eight-second interval
+    # above 90 regular panels so a long recording need not double review cost.
+    interval = min(8, max(4, math.ceil(duration / 90)))
+    candidates = {0.0, last, *range(4, math.ceil(duration), interval)}
     for t in [*cuts, *chapters]:
         candidates.update((max(0, t - 0.35), min(last, t + 0.35)))
     times = []

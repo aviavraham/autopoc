@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from autopoc import demo_review_media as media
 from autopoc.capture import _write
 
-VERSION = "2"
+VERSION = "3"
 DEFAULT_MODEL = "qwen3.8-27b-abliterated"
 DEFAULT_ENDPOINT = "http://qwen38-27b-abliterated.vllm.svc.cluster.local:8000/v1"
 
