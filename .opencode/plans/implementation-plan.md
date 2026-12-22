@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Re-recorded 19 live actions in five chapters on the existing Orca deployment. Separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -2113,6 +2113,7 @@ merge, Drive publication or shared production activation is authorized here.
 | Verify the Orca demo review and publish the report and blog | ✅ Completed with advisory edits |
 | Show deployment context, CLI evidence, check coverage and limits in new demos | ✅ Implemented |
 | Bound reviewer timing and remove unused contact sheet panels | ✅ Implemented |
+| Re-record the Orca workflow with live deployment and cleanup evidence | ✅ Verified on OpenShift |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2326,3 +2327,9 @@ New storyboards can supply setup details and limits alongside a mapping from the
 ### ✅ Bound reviewer timing and remove unused contact sheet panels
 
 Whisper segments are clipped to the shorter of the decoded audio and playable media. The reviewer checks timestamp citations against the measured duration even on a cached viewing pass. Odd batches use one column to avoid introducing a blank panel. Review version 2 separates previous results from live proof and invalidates older reviews. Regression tests cover guided cards, invalid check maps, JSON field selection, transcript boundaries and contact sheet contents.
+
+### ✅ Re-record the Orca workflow with live deployment and cleanup evidence
+
+Reused the existing Orca 1.4.316 server and the original five validation results. Inspected 29 frames from the new capture and generated a 283.2-second narrated draft. The recording shows pod settings, server arguments, the task diff, the unchanged main checkout, terminal output, a review note and cleanup. The scope card identifies credential storage and the absence of an agent or model test.
+
+The recording guide now asks for evidence of effective configuration and explicit lifecycle checks. Select a resource by its returned ID or a verified name and location. This keeps cleanup scoped to the demo when an application opens a default terminal alongside the requested one.

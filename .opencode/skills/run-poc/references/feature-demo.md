@@ -96,7 +96,9 @@ actual check names, chapter IDs, setup and limitations.
 
 - Use one to five lines of up to 78 characters each for both setup and limits.
   Explain how the project runs before the first command. Include relevant
-  access, storage, scaling and integration limits at the end.
+  access, storage, scaling and integration limits at the end. If the report
+  identifies a credential-storage risk, explain the risk and what would
+  need to change before real sign-in, without displaying credentials.
 - Map each original passing scenario name to the ID of the chapter showing
   its outcome. Use JSON null for checks that ran off camera. The recorder
   verifies the complete set and derives the pass count. Never infer a live
@@ -149,6 +151,15 @@ off screen.
   Check those values in the scenario. Show before and after output for
   changes, including an unchanged control when isolation is a claim. Leave
   the evidence visible for narration and reading before `terminal.clear()`.
+  For deployment claims, use narrowly selected pod fields and the actual
+  runtime settings where safe. CLI help demonstrates support for an option.
+  Confirm its use separately on the deployed instance. Show both the action
+  and its result, including creation and cleanup for temporary resources.
+  Track the resource by its returned ID or verify a unique match by name
+  and location. Other resources may already exist or start automatically.
+  Only clean up resources created by the demo.
+  When a step must happen off camera, say so and identify the check that
+  verifies its outcome. Never expose command lines containing credentials.
 - UI mode drives the Playwright Page at `recorder.page`. Wrap each action and
   its Playwright assertion in `with recorder.step("..."):`. Navigate to the
   deployed Route and use locators, normal interactions and Playwright
@@ -223,7 +234,8 @@ sandbox."}`, in increasing time order, at most 24 cues of up to 30 words.
 - Claim only what the evaluation and the live run support. Narrate the
   outcome and material limits, explicitly identifying prior check results.
   Say identifiers in plain speech while keeping their exact spelling on
-  screen. End by thanking viewers and inviting questions.
+  screen. Include the platform name in the takeaway when the next step
+  depends on an integration. End by thanking viewers and inviting questions.
 
 ```bash
 timeout 900s python -m autopoc.cli_tools feature-demo-narrate --draft \
