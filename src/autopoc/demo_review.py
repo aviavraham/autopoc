@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from autopoc import demo_review_media as media
 from autopoc.capture import _write
 
-VERSION = "1"
+VERSION = "2"
 DEFAULT_MODEL = "qwen3.8-27b-abliterated"
 DEFAULT_ENDPOINT = "http://qwen38-27b-abliterated.vllm.svc.cluster.local:8000/v1"
 
@@ -171,8 +171,12 @@ def watch(reviewer, video, times, transcript, duration):
         end = times[index] if index < len(times) else duration
         speech = [s for s in transcript if s["start"] < end and s["end"] > group[0]]
         view = reviewer.ask(
-            "Watch these panels in row-major order as an OpenShift AI stakeholder. Describe actual visible actions and results, what the narration says, and any uncertainty. Use the panel times. Enlarge a terminal or UI panel when its output matters. Never fill gaps from prior knowledge.",
-            {"panel_seconds": group, "actual_transcript": speech},
+            "Watch these panels in row-major order as an OpenShift AI stakeholder. Describe actual visible actions and results, what the narration says, and any uncertainty. Use the panel times. These are discrete samples. Speech boundaries are approximate. Do not infer black frames or missing footage from gaps between samples. Enlarge a terminal or UI panel when its output matters. Never fill gaps from prior knowledge.",
+            {
+                "panel_seconds": group,
+                "columns": media.sheet_columns(len(group)),
+                "actual_transcript": speech,
+            },
             Window,
             media.contact_sheet(frames),
         )
@@ -220,6 +224,7 @@ def _compare(reviewer, report, viewer, correction):
         "Cover purpose, setup, each major use case, observed outcomes and material limits. "
         "Do not assess the report's publication history, links, descriptions of other recordings or incidental build details. "
         "Cite an exact supplied heading and times from the relevant panel or speech segment. "
+        "Separate what was shown on screen from checks reported separately. Flag claims of live proof without an observable result. "
         "Use narrated only when the audience actually hears that specific outcome. If evidence is missing, seconds may be empty. "
         "A missing demonstration, unreadable result or omitted caveat is an edit. A material contradiction requires "
         "an affirmative claim made by this VIDEO that conflicts with or materially exceeds the PoC findings. "
@@ -248,7 +253,11 @@ def _compare(reviewer, report, viewer, correction):
     for row in review.takeaways:
         if row.section not in headings or (not row.seconds and row.evidence != "missing"):
             raise ValueError("Review omitted a report or video citation")
-        if any(not any(abs(t - valid) <= 0.51 for valid in valid_times) for t in row.seconds):
+        if any(
+            not 0 <= t <= viewer["duration_seconds"]
+            or not any(abs(t - valid) <= 0.51 for valid in valid_times)
+            for t in row.seconds
+        ):
             raise ValueError("Review cited an unobserved time")
         if row.evidence == "contradicted":
             row.severity = "material contradiction"
@@ -356,7 +365,7 @@ def review_demo(report, video, output, *, expected_report=None, expected_video=N
             else:
                 with tempfile.TemporaryDirectory(dir=directory) as scratch:
                     stage = "transcribing the soundtrack"
-                    speech = media.transcribe(video, Path(scratch)) if audio else []
+                    speech = media.transcribe(video, Path(scratch), duration) if audio else []
                     stage = "watching the video"
                     times = media.sample_times(video, duration, chapters)
                     viewer = watch(reviewer, video, times, speech, duration)
@@ -367,6 +376,8 @@ def review_demo(report, video, output, *, expected_report=None, expected_video=N
             report_bytes = report.read_bytes()
             if hashlib.sha256(report_bytes).hexdigest() != hashes["report"]:
                 raise ValueError("Report changed during review. Retry with the finished report.")
+            # Citation bounds always come from the media, including on a cached viewing pass.
+            viewer["duration_seconds"] = duration
             judgment = compare(reviewer, report_bytes.decode(), viewer)
             result = {
                 **identity,

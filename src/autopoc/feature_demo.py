@@ -142,7 +142,7 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
     labels = set((state.get("evaluate") or {}).get("capability_labels") or [])
     if (
         not isinstance(storyboard, dict)
-        or set(storyboard) != {"problem", "pitch", "takeaway", "chapters"}
+        or set(storyboard) - {"evidence"} != {"problem", "pitch", "takeaway", "chapters"}
         or not all(
             short_plain_text(storyboard[key], 120) for key in ("problem", "pitch", "takeaway")
         )
@@ -170,6 +170,28 @@ def validate_storyboard(storyboard: object, state: dict) -> dict:
             raise ValueError("Use a capability label from AutoPoC's evaluation")
     if len({chapter["id"] for chapter in chapters}) != len(chapters):
         raise ValueError("Storyboard chapter IDs must be unique")
+    if "evidence" in storyboard:
+        evidence = storyboard["evidence"]
+        if not isinstance(evidence, dict) or set(evidence) != {"setup", "limits", "checks"}:
+            raise ValueError("Expected setup, limits and a check map")
+        for section in ("setup", "limits"):
+            lines = evidence[section]
+            if not (
+                isinstance(lines, list)
+                and 1 <= len(lines) <= 5
+                and all(short_plain_text(line, 78) for line in lines)
+            ):
+                raise ValueError("Use one to five short lines for setup and limits")
+        mapping = evidence["checks"]
+        ids = [chapter["id"] for chapter in chapters]
+        results = (state.get("poc_execute") or {}).get("results") or []
+        if not tests_passed(state) or not isinstance(mapping, dict) or len(mapping) != len(results):
+            raise ValueError("Map each passing check exactly once")
+        names = [row.get("scenario_name") for row in results]
+        if not all(short_plain_text(name, 54) for name in names) or set(names) != set(mapping):
+            raise ValueError("Check names must match the passing execution and be safe to display")
+        if any(target is not None and target not in ids for target in mapping.values()):
+            raise ValueError("Map checks to a chapter ID or null for off-camera results")
     return storyboard
 
 

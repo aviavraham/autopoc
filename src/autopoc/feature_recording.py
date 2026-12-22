@@ -17,7 +17,7 @@ from pathlib import Path
 from shlex import join
 from typing import TYPE_CHECKING
 
-from autopoc.evidence import sanitize_text
+from autopoc.evidence import REDACTED, _json, _sanitize, sanitize_text
 from autopoc.feature_demo import short_plain_text
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)|[@-_])
 _TERMINAL = """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>AutoPoC terminal</title><style>
 body{background:#151515;color:#f0f0f0;margin:0;font:22px/1.45 monospace}
-header{display:flex;gap:18px;align-items:center;padding:14px 28px;background:#292929;
+header{position:sticky;top:0;display:flex;gap:18px;align-items:center;padding:14px 28px;background:#292929;
 font:500 20px/1.3 "Red Hat Text",sans-serif}header:empty{display:none}
 #step{color:#9fb3c8}#use{flex:1}
 #tag{background:#ee0000;color:#fff;border-radius:999px;padding:4px 14px;font-size:16px;
@@ -163,8 +163,19 @@ class Recorder:
             story["title"],
             lines,
             footer,
-            INTRO_MS,
+            13000 if "evidence" in story else INTRO_MS,
         )
+        self.page.evaluate(_HIDE_CARD)
+
+        if "evidence" in story:
+            self._explanation(
+                "setup", "Deployment", "How the project runs", story["evidence"]["setup"], 18000
+            )
+
+    def _explanation(
+        self, event: str, label: str, title: str, lines: list[str], delay: int
+    ) -> None:
+        self._card({"event": event}, "divider", label, title, lines, "", delay)
         self.page.evaluate(_HIDE_CARD)
 
     def _finish_chapter(self) -> None:
@@ -190,7 +201,7 @@ class Recorder:
             chapter["title"],
             [chapter["value"]],
             "",
-            CHAPTER_MS,
+            4000 if "evidence" in self.story else CHAPTER_MS,
         )
         self._entered(chapter)
         self.page.evaluate(_HIDE_CARD)
@@ -222,6 +233,34 @@ class Recorder:
         if self._next != len(chapters):
             raise ValueError("Scenario skipped storyboard chapters")
         self._finish_chapter()
+        if "evidence" in self.story:
+            evidence = self.story["evidence"]
+            numbers = {c["id"]: i for i, c in enumerate(chapters, 1)}
+            rows = [
+                f"{name}   ·   " + (f"Chapter {numbers[target]}" if target else "Tested off camera")
+                for name, target in evidence["checks"].items()
+            ]
+            for offset in range(0, len(rows), 5):
+                self._explanation(
+                    "checks",
+                    "Original PoC results",
+                    f"{len(rows)} of {len(rows)} checks passed",
+                    rows[offset : offset + 5],
+                    18000,
+                )
+            self._explanation(
+                "limits", "Scope of this run", "What the results mean", evidence["limits"], 22000
+            )
+            self._card(
+                {"event": "outro"},
+                "title",
+                "Thank you",
+                "Questions & answers",
+                [self.story["takeaway"]],
+                "",
+                9000,
+            )
+            return
         lines = [f"✓ {chapter['title']}" for chapter in chapters]
         # The final card stays on screen so the clip ends on the takeaway.
         self._card(
@@ -233,6 +272,36 @@ class Recorder:
             self.story["takeaway"],
             OUTRO_MS,
         )
+
+
+def _project_json(output: str, fields: tuple[str, ...]) -> str:
+    """Only show scalar leaves, preserving their original field paths and values."""
+    if (
+        not isinstance(fields, tuple)
+        or not 1 <= len(fields) <= 8
+        or len(set(fields)) != len(fields)
+    ):
+        raise ValueError("Select one to eight distinct JSON fields")
+    document = _sanitize(_json(output.encode()))
+    selected = {}
+    for field in fields:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*", field):
+            raise ValueError("Invalid JSON field path")
+        value = document
+        for key in field.split("."):
+            if isinstance(value, dict) and key in value:
+                value = value[key]
+            elif isinstance(value, list) and key.isdecimal() and int(key) < len(value):
+                value = value[int(key)]
+            else:
+                raise ValueError("Missing JSON field")
+        if isinstance(value, (list, dict)) or len(str(value)) > 160:
+            raise ValueError("Select short scalar JSON fields")
+        selected[field] = value
+    text = json.dumps(selected, indent=2, ensure_ascii=False) + "\n"
+    if REDACTED in text or sanitize_text(text) != text:
+        raise ValueError("Selected JSON contains sensitive data")
+    return text
 
 
 class Terminal(Recorder):
@@ -270,6 +339,10 @@ class Terminal(Recorder):
             ],
         )
 
+    def clear(self) -> None:
+        """Start the next command on an empty terminal, retaining the chapter header."""
+        self.page.evaluate("() => document.getElementById('terminal').replaceChildren()")
+
     def cli(
         self,
         argv: list[str],
@@ -277,20 +350,24 @@ class Terminal(Recorder):
         caption: str | None = None,
         expected: str | None = None,
         stdin: str = "",
+        json_fields: tuple[str, ...] | None = None,
     ) -> str:
         """Run a CLI and record its step label and verified output.
 
         Omit the caption only inside ``step()``, when the scenario checks the
-        returned output before the step is marked done.
+        returned output before the step is marked done. With json_fields, only the
+        requested scalar paths are displayed, returned and checked.
         """
         if caption is None:
             if not self._in_step:
                 raise ValueError("Every CLI command needs a caption or an enclosing step")
-            return self._run(argv, expected, stdin)
+            return self._run(argv, expected, stdin, json_fields)
         with self.step(caption):
-            return self._run(argv, expected, stdin)
+            return self._run(argv, expected, stdin, json_fields)
 
-    def _run(self, argv: list[str], expected: str | None, stdin: str) -> str:
+    def _run(
+        self, argv: list[str], expected: str | None, stdin: str, json_fields: tuple[str, ...] | None
+    ) -> str:
         if len(stdin.encode()) > 4096:
             raise ValueError("CLI input exceeds the feature recording limit")
         command = join(argv)
@@ -306,7 +383,10 @@ class Terminal(Recorder):
         output = ""
         pending = ""
         with subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if json_fields is None else subprocess.DEVNULL,
         ) as process:
             assert process.stdin is not None and process.stdout is not None
             process.stdin.write(stdin.encode())
@@ -316,6 +396,8 @@ class Terminal(Recorder):
                 if len(output) + len(pending) > 128 * 1024:
                     process.kill()
                     raise ValueError("CLI output exceeded the feature recording limit")
+                if json_fields is not None:
+                    continue
                 lines, separator, pending = pending.rpartition("\n")
                 if separator:
                     clean = sanitize_text(_ANSI.sub("", lines + separator))
@@ -323,10 +405,20 @@ class Terminal(Recorder):
                     self._show(clean)
                 else:
                     pending = lines or pending
-            clean = sanitize_text(_ANSI.sub("", pending + decoder.decode(b"", final=True)))
-            output += clean
-            self._show(clean)
-            if process.wait() != 0 or (expected is not None and expected not in output):
+            pending += decoder.decode(b"", final=True)
+            if process.wait() != 0:
+                raise ValueError("CLI scenario assertion failed")
+            if json_fields is None:
+                clean = sanitize_text(_ANSI.sub("", pending))
+                output += clean
+                self._show(clean)
+            else:
+                # Never stream a full response when a scenario requested selected fields.
+                output = _project_json(pending, json_fields)
+                self._show("Selected JSON fields\n", "prompt")
+                self._show(output)
+                event["json_fields"] = list(json_fields)
+            if expected is not None and expected not in output:
                 raise ValueError("CLI scenario assertion failed")
         self._show("\n" if not output.endswith("\n") else "")
         event["end"] = self._now()

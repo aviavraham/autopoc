@@ -1182,4 +1182,6 @@ tracking update on the same branch. No merge or production activation.
 | Configure Red Hat EnMaaS for OpenCode and the reviewer and verify API access from OpenShift | ✅ Claude Opus 5.5 verified |
 | Run the Orca server PoC on OpenShift and publish portable checks | ✅ Five checks passed |
 | Verify the Orca demo review and publish the report and blog | ✅ Completed with advisory edits |
+| Show deployment context, CLI evidence, check coverage and limits in new demos | ✅ Implemented |
+| Bound reviewer timing and remove unused contact sheet panels | ✅ Implemented |
 | Deploy the updated images and verify the integrated workflow on OpenShift | Pending rollout |

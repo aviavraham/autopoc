@@ -752,7 +752,7 @@ def narration_setup(tmp_path, monkeypatch, status="published"):
 def test_narration_voices_the_reviewed_clip_and_publishes_it(tmp_path, monkeypatch):
     from autopoc import feature_demo
 
-    clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch)
+    _clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch)
     calls = []
 
     def speak(argv, **kwargs):
@@ -789,7 +789,7 @@ def test_narration_too_long_for_the_action_fails_with_a_fixable_reason(tmp_path,
 
     from autopoc import feature_demo
 
-    clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch, "captured")
+    _clip, digest, cues, state, uploads = narration_setup(tmp_path, monkeypatch, "captured")
 
     def speak(argv, **kwargs):
         raise subprocess.CalledProcessError(
@@ -824,3 +824,92 @@ def test_report_links_the_narrated_cut_next_to_the_recording(tmp_path):
     text = report.read_text()
     assert "[OpenShell](https://drive.google.com/file/d/silent/view)" in text
     assert "[Watch the narrated version](https://drive.google.com/file/d/narrated/view)" in text
+
+
+def test_guided_cards_link_original_checks_without_claiming_replay():
+    from autopoc.feature_demo import validate_storyboard
+    from autopoc.feature_recording import Terminal
+
+    state = passing_state()
+    state["poc_execute"]["results"].append({"scenario_name": "other", "status": "pass"})
+    evidence = {
+        "setup": ["One pod"],
+        "limits": ["Temporary storage"],
+        "checks": {"feature": "create", "other": None},
+    }
+    story = validate_storyboard(storyboard(evidence=evidence), state)
+    page = FakePage()
+    t = Terminal(page, dict(story, title="Example", strategy=[]), 0)
+    t.intro()
+    for chapter in ["create", "run"]:
+        t.chapter(chapter)
+        t.cli(["echo", "ok"], caption="Check result", expected="ok")
+    t.outro()
+    cards = page.cards()
+    assert cards[1][3] == ["One pod"]
+    assert cards[-3][2] == "2 of 2 checks passed"
+    assert cards[-3][3] == ["feature   ·   Chapter 1", "other   ·   Tested off camera"]
+    assert cards[-2][3] == evidence["limits"]
+    assert cards[-1][1] == "Thank you"
+    assert [e["event"] for e in t.timeline[-3:]] == ["checks", "limits", "outro"]
+
+
+def test_guided_story_requires_safe_scope_and_exact_check_mapping():
+    from autopoc.feature_demo import validate_storyboard
+
+    state = passing_state()
+    evidence = {"setup": ["One pod"], "limits": ["Temporary storage"], "checks": {"feature": "run"}}
+    for change in [
+        {"setup": []},
+        {"limits": ["a" * 79]},
+        {"limits": ["<bad>"]},
+        {"checks": {}},
+        {"checks": {"unverified": "run"}},
+        {"checks": {"feature": "invalid"}},
+        {"count": 10},
+    ]:
+        with pytest.raises(ValueError):
+            validate_storyboard(storyboard(evidence=evidence | change), state)
+    state["poc_execute"]["test_exit_code"] = 1
+    with pytest.raises(ValueError):
+        validate_storyboard(storyboard(evidence=evidence), state)
+
+
+def test_cli_selected_json_fields_are_the_only_visible_output(tmp_path, monkeypatch):
+    from autopoc.feature_recording import Terminal
+
+    monkeypatch.chdir(tmp_path)
+    Path("result.json").write_text(
+        json.dumps(
+            {
+                "rows": [{"name": "first", "ok": True}],
+                "token": "hidden",
+                "unselected": "private",
+                "env": {"name": "not public"},
+            }
+        )
+    )
+    page = FakePage()
+    t = Terminal(page, STORY, 0)
+    t.chapter("create")
+    args = ["cat", "result.json"]
+    fields = ("rows.0.name", "rows.0.ok")
+    result = t.cli(args, caption="Inspect the row", json_fields=fields, expected="first")
+    assert json.loads(result) == {"rows.0.name": "first", "rows.0.ok": True}
+    assert "$ cat result.json" in page.shown() and "Selected JSON fields" in page.shown()
+    assert t.timeline[-2]["json_fields"] == list(fields)
+    for bad in [
+        ("token",),
+        ("env.name",),
+        ("rows",),
+        ("rows.3",),
+        ("unknown",),
+        (),
+        ("rows.0.name", "rows.0.name"),
+    ]:
+        with pytest.raises(ValueError):
+            t.cli(args, caption="Reject", json_fields=bad)
+    with pytest.raises(ValueError, match="assertion"):
+        t.cli(args, caption="Reject", json_fields=fields, expected="private")
+    assert "private" not in page.shown() and "hidden" not in page.shown()
+    assert all(e.get("text") != "Reject" for e in t.timeline)

@@ -19,4 +19,8 @@ For an editable local MP4 or WebM, run the generator with the same inputs using 
 
 The viewing pass receives frame samples and speech recognized from the soundtrack. It has no tools or access to the report.
 
+If a finding needs a new action or visible result, carry the private shot
+list into the next requested run through the live feature demo instructions.
+A report card can clarify scope. It cannot supply missing live evidence.
+
 Keep both review files and private media outside the fork. Surface editing feedback to the operator. Publication, test outcomes and teardown proceed independently.

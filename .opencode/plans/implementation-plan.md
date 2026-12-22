@@ -7,7 +7,7 @@
 | Phase 1: Core Infrastructure | Done | All 4 tasks complete |
 | Phase 2: Agent Integration | Done | All 3 agents integrated |
 | Phase 3: Testing & Validation | Done | 21 tests, all pass |
-| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Separate renderer rollout and Drive validation pending |
+| Phase 11: Live feature demo | Live recording verified | OpenShell recording verified on OpenShift. Delivered the narrated Slidev and TopoLoop deployment walkthrough and its editable sources. Verified reviewer-driven editing and single-cut selection in the worker and recorder workflows with local media. EnMaaS access verified from OpenShift. Orca passed all five live checks and completed in-cluster review with two edit attempts. Guided recordings now show setup, check coverage and material limitations. Separate renderer rollout and Drive validation pending |
 
 ## Architecture
 
@@ -287,7 +287,7 @@ recommendations are not execution instructions.
 | Phase 6: Executive presentation and video scope | Core implementation merged ✅; rollout/acceptance open | Fork master merge verified 3 November; restricted OCP render and personal Drive reference passed; unattended publication, failure acceptance, model review and worker rollout remain |
 | Phase 7: Upstream security remediation | ✅ Done | User merged fork PR #2; upstream PR #66 updated to 231fc31 and all six CI jobs, including security, passed |
 | Phase 8: Default Red Hat presentation branding | Implementation/local acceptance ✅; OCP rollout pending | 379 Python/eight Node tests and full constrained offline UBI render passed; draft fork PR #3 ready for review; new registry publication and OCP validation remain |
-| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Integrated the shared reviewer in worker, renderer and standalone recording paths. Orca passed five checks under restricted-v2 and completed the worker review loop. Updated image rollout pending. |
+| Phase 11: Live feature demo video | ✅ Implemented | Verified live OpenShell footage and saved the extended walkthrough, its 3D deployment diagrams and the edit scripts. Integrated the shared reviewer in worker, renderer and standalone recording paths. Orca passed five checks under restricted-v2 and completed the worker review loop. Guided demo capture and review fixes implemented. Updated image rollout pending. |
 
 ## Phase 1: Ticket Definition ✅
 
@@ -2111,6 +2111,8 @@ merge, Drive publication or shared production activation is authorized here.
 | Configure Red Hat EnMaaS for OpenCode and the reviewer and verify API access from OpenShift | ✅ Claude Opus 5.5 verified |
 | Run the Orca server PoC on OpenShift and publish portable checks | ✅ Five checks passed |
 | Verify the Orca demo review and publish the report and blog | ✅ Completed with advisory edits |
+| Show deployment context, CLI evidence, check coverage and limits in new demos | ✅ Implemented |
+| Bound reviewer timing and remove unused contact sheet panels | ✅ Implemented |
 | Deploy updated worker and renderer images and validate publication on OpenShift | Pending rollout |
 
 ### ✅ Narrate the OpenShell CLI demo
@@ -2316,3 +2318,11 @@ Run `7014f4b241d44ce083c063f46c04aa17` completed on OpenShift. OpenCode resumed 
 The operator verified the original evidence bundle and converted ten supplemental index entries into the collector's records format. Both archives verified with five passes. The extended bundle identifies a missing distributed trace. The [public artifact history](https://github.com/aicatalyst-team/orca/tree/autopoc-artifacts/runs/7014f4b241d44ce083c063f46c04aa17) contains the evaluation, plan, tests, report and blog. Public copies use portable project settings. Video, evidence and detailed feedback remain private. No Drive upload or separate executive rendering was attempted.
 
 Follow-up observations include a transcript timestamp beyond the duration of the rejected first revision, insufficient raw terminal evidence for the reviewer, and the OpenCode compaction error. The selected video's closing frames and audio timing were checked directly. The worker Job finished and its temporary role and binding were removed.
+
+### ✅ Show deployment context, CLI evidence, check coverage and limits in new demos
+
+New storyboards can supply setup details and limits alongside a mapping from the original passing scenarios to chapter IDs. The recorder verifies the set of checks, labels off-camera checks explicitly, and ends with results, scope and questions. Existing storyboards retain their previous layout. CLI authors can select scalar JSON paths to show command results without printing an entire response. The same selected fields drive the on-screen result and scenario assertions. Recording instructions cover before-and-after evidence and reusing the prior review for a new capture.
+
+### ✅ Bound reviewer timing and remove unused contact sheet panels
+
+Whisper segments are clipped to the shorter of the decoded audio and playable media. The reviewer checks timestamp citations against the measured duration even on a cached viewing pass. Odd batches use one column to avoid introducing a blank panel. Review version 2 separates previous results from live proof and invalidates older reviews. Regression tests cover guided cards, invalid check maps, JSON field selection, transcript boundaries and contact sheet contents.

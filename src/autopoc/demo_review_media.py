@@ -44,7 +44,7 @@ def inspect_video(path):
     return duration, audio, boundaries
 
 
-def transcribe(video, directory):
+def transcribe(video, directory, duration=None):
     wav = directory / "audio.wav"
     _run(
         [
@@ -68,6 +68,7 @@ def transcribe(video, directory):
     )
     # A muted export can contain an audio stream consisting entirely of silence.
     with wave.open(str(wav), "rb") as decoded:
+        audio_seconds = decoded.getnframes() / decoded.getframerate()
         if not any(chunk.strip(b"\0") for chunk in iter(lambda: decoded.readframes(32768), b"")):
             return []
     model = os.getenv("AUTOPOC_WHISPER_MODEL", "/opt/autopoc-whisper/ggml-base.en.bin")
@@ -92,15 +93,18 @@ def transcribe(video, directory):
         timeout=1800,
     )
     rows = json.loads(prefix.with_suffix(".json").read_text())["transcription"]
-    segments = [
-        {
-            "start": row["offsets"]["from"] / 1000,
-            "end": row["offsets"]["to"] / 1000,
-            "text": row["text"].strip(),
-        }
-        for row in rows
-        if row["text"].strip()
-    ]
+    return _segments(rows, min(duration, audio_seconds) if duration is not None else audio_seconds)
+
+
+def _segments(rows, limit):
+    """Whisper can extend a final segment past the last playable sample."""
+    segments = []
+    for row in rows:
+        start = max(0.0, row["offsets"]["from"] / 1000)
+        end = min(limit, row["offsets"]["to"] / 1000)
+        text = row["text"].strip()
+        if text and start < end:
+            segments.append({"start": start, "end": end, "text": text})
     if not segments:
         raise ValueError("No intelligible narration was transcribed from the audio track")
     return segments
@@ -177,7 +181,13 @@ def frame(video, seconds):
     return data
 
 
+def sheet_columns(count: int) -> int:
+    # A black filler cell in an odd batch can look like missing footage.
+    return 2 if count % 2 == 0 else 1
+
+
 def contact_sheet(images):
+    columns = sheet_columns(len(images))
     return subprocess.run(
         [
             "ffmpeg",
@@ -191,7 +201,7 @@ def contact_sheet(images):
             "-i",
             "-",
             "-vf",
-            f"scale=512:288:force_original_aspect_ratio=decrease,pad=512:288:(ow-iw)/2:(oh-ih)/2,tile=2x{math.ceil(len(images) / 2)}",
+            f"scale=512:288:force_original_aspect_ratio=decrease,pad=512:288:(ow-iw)/2:(oh-ih)/2,tile={columns}x{len(images) // columns}:padding=4:color=gray",
             "-frames:v",
             "1",
             "-c:v",

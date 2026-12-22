@@ -228,3 +228,64 @@ def test_real_media_sampling_and_muted_soundtrack(tmp_path):
     times = media.sample_times(path, duration, chapters)
     assert times[0] == 0 and times[-1] < duration
     assert media.contact_sheet([media.frame(path, t) for t in times]).startswith(b"\xff\xd8")
+
+
+def test_whisper_segments_stop_at_the_end_of_playable_media():
+    rows = [
+        {"offsets": {"from": -200, "to": 700}, "text": "  Intro "},
+        {"offsets": {"from": 235000, "to": 254000}, "text": "Closing words"},
+        {"offsets": {"from": 254000, "to": 260000}, "text": "After EOF"},
+        {"offsets": {"from": 6500, "to": 6000}, "text": "Reversed"},
+    ]
+    assert media._segments(rows, 245.72) == [
+        {"start": 0, "end": 0.7, "text": "Intro"},
+        {"start": 235, "end": 245.72, "text": "Closing words"},
+    ]
+    with pytest.raises(ValueError, match="No intelligible"):
+        media._segments(rows[2:], 245.72)
+
+
+@pytest.mark.parametrize("count", [1, 2, 5, 6])
+def test_contact_sheet_contains_exactly_the_supplied_frames(count):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg unavailable")
+    frame = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=white:s=320x180",
+            "-frames:v",
+            "1",
+            "-c:v",
+            "mjpeg",
+            "-threads",
+            "1",
+            "-f",
+            "image2pipe",
+            "-",
+        ]
+    )
+    sheet = media.contact_sheet([frame] * count)
+    pixels = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", "-", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+        input=sheet,
+        capture_output=True,
+        check=True,
+    ).stdout
+    # Gray dividers are allowed. Any black tile indicates fabricated evidence.
+    assert pixels.count(b"\xff") > count * 512 * 288 * 0.90
+    assert min(pixels) > 50
+
+
+def test_citation_tolerance_cannot_extend_past_the_video(sandbox, monkeypatch):
+    # The model cites 1.0 s. That is close to the sampled 0.8 s but beyond playback.
+    monkeypatch.setattr(media, "inspect_video", lambda *_: (0.9, True, []))
+    monkeypatch.setattr(media, "sample_times", lambda *_: [0.8])
+    assert "unobserved time" in review.review_demo(*sandbox)["reason"]

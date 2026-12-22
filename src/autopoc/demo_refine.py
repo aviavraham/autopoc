@@ -35,6 +35,8 @@ def edit_plan(model, doc, report, rejected=None):
             "Correct the most important misunderstandings. Insert short report-backed cards at natural pauses; replace an unsupported claim including its narration when necessary. "
             "Use a hold only on a visible result that needs reading time. Never fabricate terminal output or imply a report card demonstrates an action. "
             "If a requested shot is unavailable, say what needs capture and distinguish reported results from live evidence. "
+            "Do not imply every scenario ran on camera. Mention unshown checks only as reported findings. "
+            "Keep the limits of the run explicit. Never insert into a spoken sentence or cover a visible result. "
             "Preserve useful footage and the opening and closing. Return edits in timeline order. Each card's quote must occur verbatim in the actual report. "
             "If a prior edit was rejected, use its findings to propose a different correction on the supplied current timeline. Return no edits if the remaining issues all require new footage.",
             {
